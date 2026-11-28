@@ -240,6 +240,7 @@ export function createTournaments(ctx) {
   let openId = null, newOpen = false, build = null; // build = { divisionId, slots: [playerId|null,…] }
   let detailTab = "setup"; // setup | schedule | courts | standings
   let finishPrompt = null; // matchId whose "no team has reached the target yet" confirm is open
+  let dateChangePrompt = null; // new start date awaiting "move all games?" confirmation
   let pf = new Set(), pg = new Set(), draft = new Map(); // division batch builder: formats, grades, staged divisions
 
   const findDiv = id => { const t = findT(openId); return t && t.divisions.find(d => d.id === id); };
@@ -341,8 +342,33 @@ export function createTournaments(ctx) {
       </div>
     </div>`;
   }
+  function quickDatesHtml(t) {
+    const rows = [...t.divisions]
+      .sort((a, b) => (GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade)) || (a.category < b.category ? -1 : 1))
+      .map(d => `<div class="qdrow">
+        <span class="qdlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabel(d)}</span>
+        <input type="date" class="divday qd" data-divday="${d.id}" value="${dayOf(d)}">
+        <input type="time" class="divday qd" data-calltime="${d.id}" value="${d.callTime || ""}" aria-label="Call time">
+      </div>`).join("");
+    return `<div class="card pad stack">
+      <div class="eyebrow">Quick dates — set each division's day &amp; call time</div>
+      <div class="qdates">${rows}</div>
+      <p class="tiny faint" style="margin:0">Changing a date here or on a division below updates the same thing — the last change wins.</p>
+    </div>`;
+  }
+  function dateModalHtml() {
+    if (!dateChangePrompt) return "";
+    return `<div class="pagemodal"><div class="wonpanel">
+      <div class="woneyebrow">Tournament date changed</div>
+      <div class="wontitle">Change all games to ${fmtDate(dateChangePrompt)}?</div>
+      <div class="wonsub">This sets every division's playing day to the new date. Call times stay the same.</div>
+      <div class="wonbtns">
+        <button class="btn cta" data-applydateall="1">Update dates</button>
+        <button class="btn ghost" data-canceldate="1">Cancel</button>
+      </div></div></div>`;
+  }
   function setupTabHtml(t) {
-    let h = tDatesHtml(t) + divisionBuilderHtml(t);
+    let h = dateModalHtml() + tDatesHtml(t) + (t.divisions.length ? quickDatesHtml(t) : "") + divisionBuilderHtml(t);
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     h += matchSettingsHtml(t);
     const today = todayISO();
@@ -1097,6 +1123,7 @@ export function createTournaments(ctx) {
     const t = findT(openId); if (!t || !val) return;
     t.startDate = val;
     if (!t.endDate || t.endDate < val) t.endDate = val;
+    if (t.divisions.length) dateChangePrompt = val; // offer to move every division to the new date
     ctx.save(); render();
   }
   function setEndDate(val) {
@@ -1105,6 +1132,12 @@ export function createTournaments(ctx) {
     if (!t.startDate || t.startDate > val) t.startDate = val;
     ctx.save(); render();
   }
+  function applyDateToAll() {
+    const t = findT(openId);
+    if (t && dateChangePrompt) t.divisions.forEach(d => { d.day = dateChangePrompt; });
+    dateChangePrompt = null; ctx.save(); render();
+  }
+  function cancelDatePrompt() { dateChangePrompt = null; render(); }
   function findMatch(divId, matchId) { const d = findDiv(divId); return d && d.matches.find(x => x.id === matchId); }
   function setCourt(divId, matchId, val) {
     const m = findMatch(divId, matchId); if (!m) return;
@@ -1357,6 +1390,8 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-divday]").forEach(inp => inp.addEventListener("change", () => setDivDay(inp.dataset.divday, inp.value)));
     { const es = q("#tf_estart"); if (es) es.addEventListener("change", () => setStartDate(es.value)); }
     { const ee = q("#tf_eend"); if (ee) ee.addEventListener("change", () => setEndDate(ee.value)); }
+    { const ad = q("[data-applydateall]"); if (ad) ad.addEventListener("click", applyDateToAll); }
+    { const cd = q("[data-canceldate]"); if (cd) cd.addEventListener("click", cancelDatePrompt); }
     el.querySelectorAll("[data-court]").forEach(sel => sel.addEventListener("change", () => { const [did, mid] = sel.dataset.court.split(":"); setCourt(did, mid, sel.value); }));
     el.querySelectorAll("[data-slottime]").forEach(inp => inp.addEventListener("change", () => { const [did, mid] = inp.dataset.slottime.split(":"); setSlotTime(did, mid, inp.value); }));
     el.querySelectorAll("[data-ttab]").forEach(b => b.addEventListener("click", () => { detailTab = b.dataset.ttab; render(); }));

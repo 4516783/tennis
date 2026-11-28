@@ -360,6 +360,16 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   font-size:13px;line-height:1;cursor:pointer;color:var(--muted);flex:none}
 .divday-lbl{display:flex;align-items:center;gap:5px;font-weight:700}
 .divday{padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:7px;background:var(--surface);font-family:var(--fmono)}
+/* quick-dates menu: a mini-row per division — name on top, date + call time below */
+.qdates{display:flex;flex-direction:column;gap:7px}
+.qdrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;
+  padding:8px 10px;border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
+.qdlabel{flex:1 1 100%;font-weight:700;font-size:13px;position:relative;padding-left:11px;min-width:0}
+.qdlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
+.qd{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 7px}
+/* full-screen confirm modal (used by the "move all games?" prompt) */
+.pagemodal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;
+  background:color-mix(in srgb,var(--court-deep) 62%,transparent);backdrop-filter:blur(2px)}
 .callnote{padding:7px 10px;background:color-mix(in srgb,var(--court) 8%,var(--surface-2));border-radius:8px;color:var(--ink)}
 .morder{display:inline-flex;align-items:center;gap:3px;flex:none;margin-right:2px}
 .morder .onum{min-width:16px;text-align:center;font-size:12px;color:var(--muted);font-weight:700}
