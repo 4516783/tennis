@@ -532,9 +532,6 @@ export function createTournaments(ctx) {
     }
     const sets = isSets(t);
     const setHist = sets && (m.setScores || []).length ? `<div class="sethist">Sets: ${m.setScores.map(s => `${s[0]}–${s[1]}`).join(" · ")}</div>` : "";
-    const cap = inTiebreak
-      ? `<div class="score-cap tbcap">${tp - 1}–${tp - 1} → Tiebreak · first to 7 wins the ${sets ? "set" : "match"}</div>`
-      : `<div class="score-cap">${sets ? `Best of ${setsOf(t)} · set to ${tp}` : `Race to ${tp}`} · tiebreak at ${tp - 1}–${tp - 1} · switch every ${switchEvery(t)} pts</div>`;
     // decided but not yet finished — a modal over the card confirms the result
     let modalHtml = "";
     if (m.done) {
@@ -553,11 +550,14 @@ export function createTournaments(ctx) {
           <p class="tiny faint" style="margin:0">Undo point reopens the score so you can fix a point given to the wrong team.</p>
         </div></div>`;
     } else if (finishPrompt === m.id) {
+      const title = inTiebreak ? "The tiebreak isn’t finished yet"
+        : sets ? "The match isn’t decided yet" : `No team has scored ${tp} points yet`;
+      const sub = inTiebreak ? `Tiebreak ${m.tbA ?? 0}–${m.tbB ?? 0} · first to 7 wins` : `${m.scoreA ?? 0}–${m.scoreB ?? 0}`;
       modalHtml = `<div class="wonmodal">
         <div class="wonpanel">
           <div class="woneyebrow" style="color:var(--warn)">Hold on</div>
-          <div class="wontitle">${sets ? "The match isn’t decided yet" : `No team has scored ${tp} points yet`}</div>
-          <div class="wonsub">${m.scoreA ?? 0}–${m.scoreB ?? 0}</div>
+          <div class="wontitle">${title}</div>
+          <div class="wonsub">${sub}</div>
           <div class="wonbtns">
             <button class="btn cta" data-continuematch="${m.id}">Continue match</button>
             <button class="btn ghost" data-removequeue="${d.id}:${m.id}">Remove from queue</button>
@@ -570,15 +570,14 @@ export function createTournaments(ctx) {
       <div class="court-hd"><span class="cn">Court ${n}</span><span class="cavg">${divLabel(d)}</span>
         <span class="matchclock" data-elapsed="${m.startedAt}" title="Time on court">${fmtDur(Date.now() - m.startedAt)}</span>
         ${sets ? `<span class="sets-badge" title="Sets won">Sets ${m.setsA || 0}–${m.setsB || 0}</span>` : ""}
-        <span class="games-badge" title="${sets ? "Current set" : "Score"}">${m.scoreA == null ? 0 : m.scoreA}–${m.scoreB == null ? 0 : m.scoreB}</span></div>
+        <span class="games-badge" title="${sets ? "Current set" : "Score"}">${m.scoreA == null ? 0 : m.scoreA}–${m.scoreB == null ? 0 : m.scoreB}${inTiebreak ? ` · TB ${m.tbA || 0}–${m.tbB || 0}` : ""}</span></div>
       ${setHist}
-      <div class="switchnote${switchNow ? "" : " hide"}">↔ Switch sides</div>
+      <div class="cstatus${switchNow ? " switch" : (inTiebreak ? " tb" : "")}">${switchNow ? "↔ Switch sides" : (inTiebreak ? `Tiebreak · first to 7 wins the ${sets ? "set" : "match"}` : "")}</div>
       <div class="team"><div class="teamtag">Team A</div><div class="pl"><span class="nm">${teamName(d, m.a)}</span></div></div>
       ${step("A")}
       <div class="vs">VS</div>
       <div class="team b"><div class="teamtag">Team B</div><div class="pl"><span class="nm">${teamName(d, m.b)}</span></div></div>
       ${step("B")}
-      ${cap}
       ${breakHtml}
       <div class="court-foot row" style="gap:8px;justify-content:center">
         ${m.breakStart == null ? `<button class="btn ghost sm" data-startbreak="${d.id}:${m.id}">Break</button>` : ""}
@@ -1193,11 +1192,13 @@ export function createTournaments(ctx) {
     if (sa) sa.textContent = inTb ? (m.tbA || 0) : (m.scoreA || 0);
     if (sb) sb.textContent = inTb ? (m.tbB || 0) : (m.scoreB || 0);
     const badge = card.querySelector('.games-badge');
-    if (badge) badge.textContent = `${m.scoreA == null ? 0 : m.scoreA}–${m.scoreB == null ? 0 : m.scoreB}`;
-    const sn = card.querySelector('.switchnote');
-    if (sn) {
+    if (badge) badge.textContent = `${m.scoreA == null ? 0 : m.scoreA}–${m.scoreB == null ? 0 : m.scoreB}${inTb ? ` · TB ${m.tbA || 0}–${m.tbB || 0}` : ""}`;
+    const cs = card.querySelector('.cstatus');
+    if (cs) {
       const pts = inTb ? ((m.tbA || 0) + (m.tbB || 0)) : ((m.scoreA || 0) + (m.scoreB || 0));
-      sn.classList.toggle('hide', !(pts > 0 && pts % switchEvery(t) === 0));
+      const switchNow = pts > 0 && pts % switchEvery(t) === 0;
+      cs.className = "cstatus" + (switchNow ? " switch" : (inTb ? " tb" : ""));
+      cs.textContent = switchNow ? "↔ Switch sides" : (inTb ? `Tiebreak · first to 7 wins the ${isSets(t) ? "set" : "match"}` : "");
     }
   }
   const winnerSide = (m, t) => matchOutcome(m, t).aWon ? m.a : m.b;

@@ -202,7 +202,7 @@ main{max-width:860px;margin:0 auto;
 .stepper button:hover{background:var(--surface-3)}
 .stepper .val{width:30px;text-align:center;font-family:var(--fmono);font-weight:700;font-size:16px}
 .court-foot{padding:0 14px 14px}
-.finishbtn{width:100%}
+.finishbtn{flex:1;min-width:0}
 .court.free{border-style:dashed;display:flex;flex-direction:column}
 .court.free .court-hd{background:var(--surface-2);color:var(--muted)}
 .court.free .court-hd .cavg{color:var(--faint)}
@@ -402,6 +402,13 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .court.tiebreak{border-color:var(--court);box-shadow:0 0 0 2px color-mix(in srgb,var(--court) 25%,transparent)}
 .livescore.tb .sval{color:var(--court)}
 .tbcap{color:var(--court);font-weight:800}
+/* fixed-height status strip: reserves space so the card never resizes; lights up
+   to call a side switch, or shows the tiebreak note, else an empty reserved slot */
+.cstatus{min-height:36px;display:flex;align-items:center;justify-content:center;text-align:center;
+  font-weight:800;font-size:12.5px;line-height:1.2;margin:4px 14px;border-radius:9px;
+  transition:background .12s,color .12s}
+.cstatus.switch{background:var(--accent);color:var(--on-accent);font-size:14px;letter-spacing:.02em}
+.cstatus.tb{background:color-mix(in srgb,var(--court) 14%,var(--surface-2));color:var(--court)}
 .tbtag{flex:none;font-family:var(--fmono);font-size:10.5px;font-weight:800;color:var(--court);
   background:color-mix(in srgb,var(--court) 12%,transparent);border-radius:6px;padding:1px 6px}
 /* live timers */
