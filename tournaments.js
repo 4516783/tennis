@@ -368,7 +368,7 @@ export function createTournaments(ctx) {
       </div></div></div>`;
   }
   function setupTabHtml(t) {
-    let h = dateModalHtml() + tDatesHtml(t) + (t.divisions.length ? quickDatesHtml(t) : "") + divisionBuilderHtml(t);
+    let h = dateModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? quickDatesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     h += matchSettingsHtml(t);
     const today = todayISO();
