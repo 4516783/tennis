@@ -396,17 +396,16 @@ export function createTournaments(ctx) {
         <span class="cttime num">${preview}</span>
       </div>`;
     }).join("");
-    const presets = [[60, "1h"], [75, "1h15"], [90, "1h30"], [105, "1h45"], [120, "2h"]];
     return `<div class="card pad stack">
       <div class="eyebrow">Auto call times</div>
-      <p class="tiny faint" style="margin:0">Tick the divisions playing, order them, then set a start time and gap. Generate fills every call time below — you can still edit any by hand.</p>
+      <p class="tiny faint" style="margin:0">Tick the divisions playing, order them, then set a start time and the gap between calls. Generate fills every call time below — you can still edit any by hand.</p>
       <div class="ctlist">${rows}</div>
       <div class="row wrap" style="gap:12px;align-items:flex-end">
         <label class="divday-lbl tiny muted">Start time
           <input type="time" id="ct_start" value="${start}"></label>
-        <label class="divday-lbl tiny muted">Gap (min)
-          <input type="number" id="ct_gap" min="5" max="240" step="5" value="${gap}" style="width:70px"></label>
-        <div class="ctpresets">${presets.map(([v, l]) => `<button class="tchip pick ${gap === v ? "sel" : ""}" data-ctpreset="${v}">${l}</button>`).join("")}</div>
+        <span class="divday-lbl tiny muted" style="gap:6px">Gap
+          <input type="number" id="ct_gaph" min="0" max="8" value="${Math.floor(gap / 60)}" style="width:54px" aria-label="Gap hours"> <span class="tiny faint">hr</span>
+          <input type="number" id="ct_gapm" min="0" max="59" step="5" value="${gap % 60}" style="width:54px" aria-label="Gap minutes"> <span class="tiny faint">min</span></span>
         <button class="btn cta" id="ct_gen">Generate call times</button>
       </div>
     </div>`;
@@ -1381,7 +1380,7 @@ export function createTournaments(ctx) {
   }
   function setCtGap(val) {
     const t = findT(openId); if (!t) return;
-    t.ctGap = Math.max(5, Math.min(240, parseInt(val, 10) || 90)); ctx.save(); render();
+    t.ctGap = Math.max(5, Math.min(480, parseInt(val, 10) || 90)); ctx.save(); render();
   }
   function moveCtOrder(divId, dir) {
     const t = findT(openId); if (!t) return;
@@ -1509,9 +1508,11 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-calltime]").forEach(inp => inp.addEventListener("change", () => setCallTime(inp.dataset.calltime, inp.value)));
     el.querySelectorAll("[data-ctplay]").forEach(c => c.addEventListener("change", () => toggleCtPlay(c.dataset.ctplay, c.checked)));
     el.querySelectorAll("[data-ctmove]").forEach(b => b.addEventListener("click", () => { const [did, dir] = b.dataset.ctmove.split(":"); moveCtOrder(did, dir); }));
-    el.querySelectorAll("[data-ctpreset]").forEach(b => b.addEventListener("click", () => setCtGap(b.dataset.ctpreset)));
     { const cs = q("#ct_start"); if (cs) cs.addEventListener("change", () => setCtStart(cs.value)); }
-    { const cg = q("#ct_gap"); if (cg) cg.addEventListener("change", () => setCtGap(cg.value)); }
+    { const gh = q("#ct_gaph"), gm = q("#ct_gapm");
+      const upd = () => setCtGap((Math.max(0, parseInt(gh.value, 10) || 0)) * 60 + Math.max(0, parseInt(gm.value, 10) || 0));
+      if (gh) gh.addEventListener("change", upd);
+      if (gm) gm.addEventListener("change", upd); }
     { const cgen = q("#ct_gen"); if (cgen) cgen.addEventListener("click", genCallTimes); }
     el.querySelectorAll("[data-shuffle]").forEach(b => b.addEventListener("click", () => shuffleOrder(b.dataset.shuffle)));
     el.querySelectorAll("[data-movematch]").forEach(b => b.addEventListener("click", () => { const [did, mid, dir] = b.dataset.movematch.split(":"); moveMatch(did, mid, dir); }));
