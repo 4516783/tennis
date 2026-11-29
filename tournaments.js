@@ -356,6 +356,61 @@ export function createTournaments(ctx) {
       <p class="tiny faint" style="margin:0">Changing a date here or on a division below updates the same thing — the last change wins.</p>
     </div>`;
   }
+  // Clock math for auto call times: "HH:MM" + minutes -> "HH:MM" (same-day, wraps at 24h).
+  function addMinToClock(hhmm, add) {
+    const [h, m] = String(hhmm || "09:00").split(":").map(x => parseInt(x, 10) || 0);
+    let total = (((h * 60 + m + add) % 1440) + 1440) % 1440;
+    return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+  }
+  // Divisions in the order call times will run: explicit ctOrder first, else grade then category.
+  function ctDivsOrdered(t) {
+    return [...t.divisions].sort((a, b) => {
+      const oa = a.ctOrder, ob = b.ctOrder;
+      if (oa != null && ob != null) return oa - ob;
+      if (oa != null) return -1;
+      if (ob != null) return 1;
+      return (GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade)) || (a.category < b.category ? -1 : 1);
+    });
+  }
+  // Panel: pick who's playing, order them, set start + gap, then fill each call time.
+  function autoCallTimesHtml(t) {
+    const start = t.ctStart || "09:00";
+    const gap = Math.max(5, parseInt(t.ctGap, 10) || 90);
+    const ordered = ctDivsOrdered(t);
+    const perDay = {};
+    const rows = ordered.map((d, idx) => {
+      const playing = !d.ctSkip;
+      let preview = "—";
+      if (playing) {
+        const day = dayOf(d), n = perDay[day] || 0;
+        preview = fmtClock(Date.parse(`${day}T${addMinToClock(start, n * gap)}:00`));
+        perDay[day] = n + 1;
+      }
+      return `<div class="ctrow${playing ? "" : " off"}">
+        <label class="ctchk"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
+        <span class="morder">
+          <button class="iconbtn" data-ctmove="${d.id}:up" title="Earlier" ${idx === 0 ? "disabled" : ""}>↑</button>
+          <button class="iconbtn" data-ctmove="${d.id}:down" title="Later" ${idx === ordered.length - 1 ? "disabled" : ""}>↓</button>
+        </span>
+        <span class="ctlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabel(d)}</span>
+        <span class="cttime num">${preview}</span>
+      </div>`;
+    }).join("");
+    const presets = [[60, "1h"], [75, "1h15"], [90, "1h30"], [105, "1h45"], [120, "2h"]];
+    return `<div class="card pad stack">
+      <div class="eyebrow">Auto call times</div>
+      <p class="tiny faint" style="margin:0">Tick the divisions playing, order them, then set a start time and gap. Generate fills every call time below — you can still edit any by hand.</p>
+      <div class="ctlist">${rows}</div>
+      <div class="row wrap" style="gap:12px;align-items:flex-end">
+        <label class="divday-lbl tiny muted">Start time
+          <input type="time" id="ct_start" value="${start}"></label>
+        <label class="divday-lbl tiny muted">Gap (min)
+          <input type="number" id="ct_gap" min="5" max="240" step="5" value="${gap}" style="width:70px"></label>
+        <div class="ctpresets">${presets.map(([v, l]) => `<button class="tchip pick ${gap === v ? "sel" : ""}" data-ctpreset="${v}">${l}</button>`).join("")}</div>
+        <button class="btn cta" id="ct_gen">Generate call times</button>
+      </div>
+    </div>`;
+  }
   function dateModalHtml() {
     if (!dateChangePrompt) return "";
     return `<div class="pagemodal"><div class="wonpanel">
@@ -368,7 +423,7 @@ export function createTournaments(ctx) {
       </div></div></div>`;
   }
   function setupTabHtml(t) {
-    let h = dateModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? quickDatesHtml(t) : "");
+    let h = dateModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) + quickDatesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     const today = todayISO();
     const sorted = [...t.divisions].sort((a, b) => {
@@ -1316,6 +1371,41 @@ export function createTournaments(ctx) {
     const d = findDiv(divId); if (!d) return;
     d.callTime = val || null; ctx.save(); render();
   }
+  function toggleCtPlay(divId, playing) {
+    const d = findDiv(divId); if (!d) return;
+    d.ctSkip = !playing; ctx.save(); render();
+  }
+  function setCtStart(val) {
+    const t = findT(openId); if (!t) return;
+    t.ctStart = val || "09:00"; ctx.save(); render();
+  }
+  function setCtGap(val) {
+    const t = findT(openId); if (!t) return;
+    t.ctGap = Math.max(5, Math.min(240, parseInt(val, 10) || 90)); ctx.save(); render();
+  }
+  function moveCtOrder(divId, dir) {
+    const t = findT(openId); if (!t) return;
+    const ordered = ctDivsOrdered(t);
+    ordered.forEach((d, i) => { d.ctOrder = i; }); // normalise to current order
+    const i = ordered.findIndex(d => d.id === divId);
+    const j = dir === "up" ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= ordered.length) return;
+    const tmp = ordered[i].ctOrder; ordered[i].ctOrder = ordered[j].ctOrder; ordered[j].ctOrder = tmp;
+    ctx.save(); render();
+  }
+  // Fill each playing division's call time: start, start+gap, start+2·gap… in order, per day.
+  function genCallTimes() {
+    const t = findT(openId); if (!t) return;
+    const start = t.ctStart || "09:00";
+    const gap = Math.max(5, parseInt(t.ctGap, 10) || 90);
+    const perDay = {};
+    ctDivsOrdered(t).filter(d => !d.ctSkip).forEach(d => {
+      const day = dayOf(d), n = perDay[day] || 0;
+      d.callTime = addMinToClock(start, n * gap);
+      perDay[day] = n + 1;
+    });
+    ctx.save(); render();
+  }
   function setCourts(n) {
     const t = findT(openId); if (!t) return;
     t.courts = Math.max(1, Math.min(8, parseInt(n, 10) || 1)); ctx.save(); render();
@@ -1417,6 +1507,12 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-undopoint]").forEach(b => b.addEventListener("click", () => { const [did, mid] = b.dataset.undopoint.split(":"); undoPoint(did, mid); }));
     el.querySelectorAll("[data-resettime]").forEach(b => b.addEventListener("click", () => { const [did, mid] = b.dataset.resettime.split(":"); resetStamp(did, mid); }));
     el.querySelectorAll("[data-calltime]").forEach(inp => inp.addEventListener("change", () => setCallTime(inp.dataset.calltime, inp.value)));
+    el.querySelectorAll("[data-ctplay]").forEach(c => c.addEventListener("change", () => toggleCtPlay(c.dataset.ctplay, c.checked)));
+    el.querySelectorAll("[data-ctmove]").forEach(b => b.addEventListener("click", () => { const [did, dir] = b.dataset.ctmove.split(":"); moveCtOrder(did, dir); }));
+    el.querySelectorAll("[data-ctpreset]").forEach(b => b.addEventListener("click", () => setCtGap(b.dataset.ctpreset)));
+    { const cs = q("#ct_start"); if (cs) cs.addEventListener("change", () => setCtStart(cs.value)); }
+    { const cg = q("#ct_gap"); if (cg) cg.addEventListener("change", () => setCtGap(cg.value)); }
+    { const cgen = q("#ct_gen"); if (cgen) cgen.addEventListener("click", genCallTimes); }
     el.querySelectorAll("[data-shuffle]").forEach(b => b.addEventListener("click", () => shuffleOrder(b.dataset.shuffle)));
     el.querySelectorAll("[data-movematch]").forEach(b => b.addEventListener("click", () => { const [did, mid, dir] = b.dataset.movematch.split(":"); moveMatch(did, mid, dir); }));
     const sb = q("#tb_search");

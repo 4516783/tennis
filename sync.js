@@ -43,7 +43,7 @@ async function deleteRow(table, id) {
 
 /* ---- row mapping (app objects <-> db rows) ---- */
 const nowISO = () => new Date().toISOString();
-const TFIELDS = ["alternate", "slotMin", "target", "warmupMin", "breakMin", "switchEvery", "format", "sets", "tGames", "tDeuces", "tTb"];
+const TFIELDS = ["alternate", "slotMin", "target", "warmupMin", "breakMin", "switchEvery", "format", "sets", "tGames", "tDeuces", "tTb", "ctStart", "ctGap"];
 function memberRows(players) {
   return players.map(p => ({
     id: p.id, name: p.name, rating: p.rating, gender: p.gender || null,
@@ -112,7 +112,7 @@ function mergeList(bArr, lArr, rArr, after) {
 function mergeDivision(b, l, r) {
   b = b || {};
   const d = { ...r };
-  ["category", "discipline", "grade", "day", "callTime", "rotOrder"].forEach(k => { d[k] = pick(b[k], l[k], r[k]); });
+  ["category", "discipline", "grade", "day", "callTime", "rotOrder", "ctOrder", "ctSkip"].forEach(k => { d[k] = pick(b[k], l[k], r[k]); });
   d.teams = mergeList(b.teams, l.teams, r.teams);
   d.matches = mergeList(b.matches, l.matches, r.matches, mergeMatch)
     .sort((x, y) => ((x.ord != null ? x.ord : x.slot || 0) - (y.ord != null ? y.ord : y.slot || 0)));
