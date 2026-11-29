@@ -325,7 +325,7 @@ export function createTournaments(ctx) {
       `<button class="ttab ${detailTab === k ? "on" : ""}" data-ttab="${k}" role="tab" aria-selected="${detailTab === k}">${label}</button>`).join("") + `</div>`;
     h += `<div class="ttab-body">`;
     if (detailTab === "setup") h += setupTabHtml(t);
-    else if (detailTab === "schedule") h += scheduleSectionHtml(t) || `<p class="tiny faint" style="margin:0">No matches yet. Add teams and generate matches in Setup, then set each division's day and call time.</p>`;
+    else if (detailTab === "schedule") h += matchSettingsHtml(t) + (scheduleSectionHtml(t) || `<p class="tiny faint" style="margin:0">No matches yet. Add teams and generate matches in Setup, then set each division's day and call time.</p>`);
     else if (detailTab === "courts") h += courtsTabHtml(t);
     else if (detailTab === "standings") h += standingsTabHtml(t);
     h += `</div>`;
@@ -370,7 +370,6 @@ export function createTournaments(ctx) {
   function setupTabHtml(t) {
     let h = dateModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? quickDatesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
-    h += matchSettingsHtml(t);
     const today = todayISO();
     const sorted = [...t.divisions].sort((a, b) => {
       const da = dayOf(a), db = dayOf(b);
