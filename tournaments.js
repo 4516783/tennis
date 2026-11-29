@@ -386,7 +386,8 @@ export function createTournaments(ctx) {
         preview = fmtClock(Date.parse(`${day}T${addMinToClock(start, n * gap)}:00`));
         perDay[day] = n + 1;
       }
-      return `<div class="ctrow${playing ? "" : " off"}">
+      return `<div class="ctrow${playing ? "" : " off"}" data-ctid="${d.id}">
+        <span class="cthandle" title="Drag to reorder" aria-hidden="true">⠿</span>
         <label class="ctchk"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
         <span class="morder">
           <button class="iconbtn" data-ctmove="${d.id}:up" title="Earlier" ${idx === 0 ? "disabled" : ""}>↑</button>
@@ -1392,6 +1393,41 @@ export function createTournaments(ctx) {
     const tmp = ordered[i].ctOrder; ordered[i].ctOrder = ordered[j].ctOrder; ordered[j].ctOrder = tmp;
     ctx.save(); render();
   }
+  function commitCtOrder(ids) {
+    const t = findT(openId); if (!t) return;
+    ids.forEach((id, i) => { const d = t.divisions.find(x => x.id === id); if (d) d.ctOrder = i; });
+    ctx.save(); render();
+  }
+  // Pointer-based drag reorder for the Auto call-times list (touch + mouse). Moves the
+  // row in the DOM as the finger crosses each neighbour, then persists the new order.
+  function enableCtDnd() {
+    const list = ctx.mount.querySelector(".ctlist");
+    if (!list) return;
+    list.querySelectorAll(".cthandle").forEach(handle => {
+      handle.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        const row = handle.closest(".ctrow"); if (!row) return;
+        row.classList.add("dragging");
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        const onMove = ev => {
+          const others = [...list.querySelectorAll(".ctrow:not(.dragging)")];
+          let before = null;
+          for (const r of others) { const b = r.getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { before = r; break; } }
+          if (before) list.insertBefore(row, before); else list.appendChild(row);
+        };
+        const onUp = () => {
+          handle.removeEventListener("pointermove", onMove);
+          handle.removeEventListener("pointerup", onUp);
+          handle.removeEventListener("pointercancel", onUp);
+          row.classList.remove("dragging");
+          commitCtOrder([...list.querySelectorAll(".ctrow")].map(r => r.dataset.ctid));
+        };
+        handle.addEventListener("pointermove", onMove);
+        handle.addEventListener("pointerup", onUp);
+        handle.addEventListener("pointercancel", onUp);
+      });
+    });
+  }
   // Fill each playing division's call time: start, start+gap, start+2·gap… in order, per day.
   function genCallTimes() {
     const t = findT(openId); if (!t) return;
@@ -1513,6 +1549,7 @@ export function createTournaments(ctx) {
       const upd = () => setCtGap((Math.max(0, parseInt(gh.value, 10) || 0)) * 60 + Math.max(0, parseInt(gm.value, 10) || 0));
       if (gh) gh.addEventListener("change", upd);
       if (gm) gm.addEventListener("change", upd); }
+    enableCtDnd();
     { const cgen = q("#ct_gen"); if (cgen) cgen.addEventListener("click", genCallTimes); }
     el.querySelectorAll("[data-shuffle]").forEach(b => b.addEventListener("click", () => shuffleOrder(b.dataset.shuffle)));
     el.querySelectorAll("[data-movematch]").forEach(b => b.addEventListener("click", () => { const [did, mid, dir] = b.dataset.movematch.split(":"); moveMatch(did, mid, dir); }));

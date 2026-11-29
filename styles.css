@@ -378,6 +378,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .ctlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
 .cttime{flex:none;font-family:var(--fmono);font-weight:800;font-size:14px;color:var(--accent);min-width:62px;text-align:right}
 .ctrow.off .cttime{color:var(--faint)}
+.cthandle{flex:none;cursor:grab;color:var(--faint);font-size:16px;line-height:1;padding:0 2px;
+  touch-action:none;user-select:none;-webkit-user-select:none}
+.cthandle:active{cursor:grabbing}
+.ctrow.dragging{opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.35);border-color:var(--accent);
+  position:relative;z-index:5}
 /* full-screen confirm modal (used by the "move all games?" prompt) */
 .pagemodal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;
   background:color-mix(in srgb,var(--court-deep) 62%,transparent);backdrop-filter:blur(2px)}
