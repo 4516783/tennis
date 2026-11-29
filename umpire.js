@@ -244,6 +244,18 @@ function addPoint(side) {
   }
   commit();
   render();
+  flashPoint(side);
+}
+// Brief confirmation badge on the tapped half, so the umpire sees the point registered
+// on the right team. Auto-removes; hidden under the win overlay when the point ends it.
+function flashPoint(side) {
+  const half = appEl().querySelector(".half." + String(side).toLowerCase());
+  if (!half) return;
+  const f = document.createElement("div");
+  f.className = "ptflash";
+  f.textContent = "Point to Team " + side;
+  half.appendChild(f);
+  setTimeout(() => f.remove(), 900);
 }
 function undo() {
   const r = resolve(); if (!r) return;

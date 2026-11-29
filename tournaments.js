@@ -647,10 +647,10 @@ export function createTournaments(ctx) {
       <div class="team b"><div class="teamtag">Team B</div><div class="pl"><span class="nm">${teamName(d, m.b)}</span></div></div>
       <div class="tpoint num">${sideDisp("B")}</div>
       <div class="score-cap">Set to ${tGamesOf(t)} games · ${tDeucesOf(t) === 0 ? "no-ad" : tDeucesOf(t) + " deuces then sudden death"}</div>
-      <a class="btn cta finishbtn" href="umpire.html" target="_blank" style="display:block;text-align:center;text-decoration:none;margin:0 14px 10px">Score point-by-point in Umpire view ↗</a>
+      <a class="btn cta finishbtn" href="umpire.html" target="_blank" style="display:block;text-align:center;text-decoration:none;text-wrap:balance;line-height:1.25;margin:0 14px 10px">Score this match in Umpire&nbsp;view&nbsp;↗</a>
       <div class="court-foot row" style="gap:8px;justify-content:center">
         <button class="btn ghost sm" data-startbreak="${d.id}:${m.id}">Break</button>
-        <button class="btn cta finishbtn" data-tryfinish="${d.id}:${m.id}">Match finished ✓</button></div>
+        <button class="btn ghost sm finishbtn" data-tryfinish="${d.id}:${m.id}">Match finished ✓</button></div>
     </div>`;
   }
   const wasTiebreak = m => m.tbA != null && (m.tbA || m.tbB);
