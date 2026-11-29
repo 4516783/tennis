@@ -566,7 +566,6 @@ export function createTournaments(ctx) {
       const scoreTxt = sets ? `Sets ${m.setsA || 0}–${m.setsB || 0}` : `${m.scoreA ?? 0}–${m.scoreB ?? 0}`;
       modalHtml = `<div class="wonmodal">
         <div class="wonpanel">
-          <div class="woneyebrow">🏆 Match won</div>
           <div class="wontitle">Team ${aWon ? "A" : "B"} won the match</div>
           <div class="wonsub">${wname} · ${scoreTxt}</div>
           <div class="wonbtns">
@@ -626,7 +625,6 @@ export function createTournaments(ctx) {
     if (m.done) {
       const aWon = (m.scoreA || 0) > (m.scoreB || 0);
       modalHtml = `<div class="wonmodal"><div class="wonpanel">
-        <div class="woneyebrow">🏆 Set won</div>
         <div class="wontitle">Team ${aWon ? "A" : "B"} won the match</div>
         <div class="wonsub">${esc(teamName(d, aWon ? m.a : m.b))} · ${m.scoreA || 0}–${m.scoreB || 0} games</div>
         <div class="wonbtns"><button class="btn cta" data-finishmatch="${d.id}:${m.id}">Finish match</button>
