@@ -114,9 +114,21 @@ function mergeDivision(b, l, r) {
   const d = { ...r };
   ["category", "discipline", "grade", "day", "callTime", "rotOrder"].forEach(k => { d[k] = pick(b[k], l[k], r[k]); });
   d.teams = mergeList(b.teams, l.teams, r.teams);
-  d.matches = mergeList(b.matches, l.matches, r.matches)
+  d.matches = mergeList(b.matches, l.matches, r.matches, mergeMatch)
     .sort((x, y) => ((x.ord != null ? x.ord : x.slot || 0) - (y.ord != null ? y.ord : y.slot || 0)));
   return d;
+}
+// A match that is live on this device (started, not finished) wins over a copy that
+// hasn't started yet, so a stale pull never knocks an in-progress match off the court.
+// Otherwise the usual rule: whoever changed it since the base wins, else take remote.
+function mergeMatch(b, l, r) {
+  const lLive = l.startedAt != null && l.endedAt == null;
+  const rLive = r.startedAt != null && r.endedAt == null;
+  const lTouched = l.startedAt != null || l.endedAt != null;
+  const rTouched = r.startedAt != null || r.endedAt != null;
+  if (lLive && !rTouched) return l; // don't let a not-started remote revert a live local match
+  if (rLive && !lTouched) return r;
+  return (b && stable(l) !== stable(b)) ? l : r;
 }
 function mergeTournament(b, l, r) {
   b = b || {};

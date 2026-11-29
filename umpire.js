@@ -10,6 +10,7 @@ import { registerWithUpdates } from "./swupdate.js";
 let S = { players: [], tournaments: [] };
 let view = "courts";          // "courts" | "score"
 let tid = null;               // selected tournament
+let userPickedTid = false;    // true once the umpire chooses a tournament from the picker
 let scoring = null;           // { did, mid } being scored
 let wonShown = false;         // win overlay is up
 let syncing = false, pollTimer = null, lastSync = 0, pushTimer = null;
@@ -47,7 +48,16 @@ function commit() {
 }
 
 /* ---------- lookups ---------- */
-function curT() { return S.tournaments.find(t => t.id === tid) || S.tournaments[0] || null; }
+// Prefer a tournament that has a match on court now, so live play always surfaces
+// even across several tournaments — unless the umpire picked one explicitly.
+function pickActiveTid() {
+  const withLive = S.tournaments.find(t => liveMatches(t).length);
+  return (withLive && withLive.id) || (S.tournaments[0] && S.tournaments[0].id) || null;
+}
+function curT() {
+  if (!userPickedTid) tid = pickActiveTid();
+  return S.tournaments.find(t => t.id === tid) || S.tournaments[0] || null;
+}
 function resolve() {
   const t = curT(); if (!t || !scoring) return null;
   for (const d of t.divisions) { const m = d.matches.find(x => x.id === scoring.mid); if (m) return { t, d, m }; }
@@ -109,6 +119,11 @@ function render() {
   h += `<div class="ump-tabs">
       <button data-v="courts" class="${view === "courts" ? "on" : ""}">Courts</button>
       <button data-v="score" class="${view === "score" ? "on" : ""}">Score</button></div>`;
+  if (S.tournaments.length > 1) {
+    h += `<div class="ump-pick"><select id="u-tourn" aria-label="Tournament">${
+      S.tournaments.map(x => { const lv = liveMatches(x).length; return `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.name)}${lv ? ` · ${lv} on court` : ""}</option>`; }).join("")
+    }</select></div>`;
+  }
   h += `<main>`;
   h += view === "courts" ? courtsHtml(t) : scoreHtml(t);
   h += `</main>`;
@@ -265,6 +280,7 @@ function wire() {
   const el = appEl();
   const q = s => el.querySelector(s);
   q("#u-refresh") && q("#u-refresh").addEventListener("click", async () => { const b = q("#u-refresh"); b.textContent = "…"; await doSync(); render(); });
+  { const ut = q("#u-tourn"); if (ut) ut.addEventListener("change", () => { tid = ut.value; userPickedTid = true; scoring = null; render(); }); }
   el.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => { view = b.dataset.v; if (view !== "score") scoring = null; render(); }));
   el.querySelectorAll("[data-score]").forEach(b => b.addEventListener("click", () => { const [did, mid] = b.dataset.score.split(":"); scoring = { did, mid }; wonShown = false; view = "score"; const rr = resolve(); if (rr && rr.m.done) wonShown = true; render(); }));
   el.querySelectorAll("[data-pt]").forEach(h => h.addEventListener("click", () => addPoint(h.dataset.pt)));

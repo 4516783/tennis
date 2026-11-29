@@ -572,7 +572,6 @@ export function createTournaments(ctx) {
             <button class="btn cta" data-finishmatch="${d.id}:${m.id}">Finish match</button>
             <button class="btn ghost" data-undopoint="${d.id}:${m.id}">Undo point</button>
           </div>
-          <p class="tiny faint" style="margin:0">Undo point reopens the score so you can fix a point given to the wrong team.</p>
         </div></div>`;
     } else if (finishPrompt === m.id) {
       const title = inTiebreak ? "The tiebreak isn’t finished yet"
