@@ -6,6 +6,7 @@ import {
 } from "./engine.js";
 import { createTournaments } from "./tournaments.js";
 import { syncNow as supaSync, configured as supaConfigured } from "./sync.js";
+import { registerWithUpdates } from "./swupdate.js";
 
 const THEME_KEY = "courtsense_theme";
 const QUEUE_WINDOW = 8; // how far down the queue the auto-matcher looks for a level match
@@ -1147,9 +1148,7 @@ function wireStatic() {
   render();
   const start = (location.hash || "").replace("#", "");
   setView(["home", "tonight", "players", "tournaments", "how"].includes(start) ? start : "home");
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
-  }
+  registerWithUpdates();
   if (S.liveSync && supaConfigured()) startLiveSync();
   window.addEventListener("online", () => { if (S.liveSync) startLiveSync(); });
   window.addEventListener("offline", () => liveStatus("Offline — will sync when back online", "var(--muted)"));

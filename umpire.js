@@ -5,6 +5,7 @@
 import * as store from "./store.js";
 import { syncNow, configured } from "./sync.js";
 import { tennisCfg, addTennisPoint, undoTennisPoint, pointLabel, isSuddenDeath } from "./tennis.js";
+import { registerWithUpdates } from "./swupdate.js";
 
 let S = { players: [], tournaments: [] };
 let view = "courts";          // "courts" | "score"
@@ -284,6 +285,7 @@ function startPolling() {
   }, 6000);
 }
 (async function boot() {
+  registerWithUpdates();
   await load();
   render();
   if (configured()) { await doSync(); tid = tid || (S.tournaments[0] && S.tournaments[0].id) || null; render(); startPolling(); }
