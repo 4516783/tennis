@@ -21,7 +21,7 @@ export const TENNIS_POINTS = ["0", "15", "30", "40"];
 export function tennisCfg(t) {
   return {
     games: Math.max(1, (t && t.tGames) || 6),
-    deuces: Math.max(0, (t && t.tDeuces != null) ? t.tDeuces : 3),
+    deuces: Math.max(0, (t && t.tDeuces != null) ? t.tDeuces : 999), // default: unlimited advantage (win by 2)
     tb: !(t && t.tTb === false),
   };
 }

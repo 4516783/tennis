@@ -11,6 +11,9 @@ let S = { players: [], tournaments: [] };
 let view = "courts";          // "courts" | "score"
 let tid = null;               // selected tournament
 let userPickedTid = false;    // true once the umpire chooses a tournament from the picker
+// A shared umpire link carries ?t=<tournamentId>; when present it locks this view to that one
+// tournament, so umpires for different tournaments never see each other's courts.
+const lockedTid = new URLSearchParams(location.search).get("t");
 let scoring = null;           // { did, mid } being scored
 let wonShown = false;         // win overlay is up
 let syncing = false, pollTimer = null, lastSync = 0, pushTimer = null;
@@ -55,6 +58,7 @@ function pickActiveTid() {
   return (withLive && withLive.id) || (S.tournaments[0] && S.tournaments[0].id) || null;
 }
 function curT() {
+  if (lockedTid) { tid = lockedTid; return S.tournaments.find(t => t.id === lockedTid) || null; }
   if (!userPickedTid) tid = pickActiveTid();
   return S.tournaments.find(t => t.id === tid) || S.tournaments[0] || null;
 }
@@ -112,14 +116,17 @@ function render() {
       <span class="sp"></span>
       <button id="u-refresh">↻ Refresh</button></div>`;
   if (!t) {
-    appEl().innerHTML = h + `<main><div class="u-empty">No tournament found on this device yet.<br>Tap Refresh to pull from the cloud.</div></main>`;
+    const msg = lockedTid
+      ? "This umpire link’s tournament isn’t on this device yet.<br>Tap Refresh to pull it from the cloud."
+      : "No tournament found on this device yet.<br>Tap Refresh to pull from the cloud.";
+    appEl().innerHTML = h + `<main><div class="u-empty">${msg}</div></main>`;
     wire();
     return;
   }
   h += `<div class="ump-tabs">
       <button data-v="courts" class="${view === "courts" ? "on" : ""}">Courts</button>
       <button data-v="score" class="${view === "score" ? "on" : ""}">Score</button></div>`;
-  if (S.tournaments.length > 1) {
+  if (!lockedTid && S.tournaments.length > 1) {
     h += `<div class="ump-pick"><select id="u-tourn" aria-label="Tournament">${
       S.tournaments.map(x => { const lv = liveMatches(x).length; return `<option value="${x.id}" ${x.id === t.id ? "selected" : ""}>${esc(x.name)}${lv ? ` · ${lv} on court` : ""}</option>`; }).join("")
     }</select></div>`;

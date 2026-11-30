@@ -316,7 +316,7 @@ export function createTournaments(ctx) {
         <div><div class="eyebrow">${typeLabel} · ${t.courts} court${t.courts > 1 ? "s" : ""} · ${dates}</div>
           <h2 style="font-size:22px">${esc(t.name)}</h2></div>
         <div class="row" style="gap:8px;align-items:center">
-          <a class="btn ghost sm" href="umpire.html" target="_blank" style="text-decoration:none" title="Open the umpire scoring view (share this link with umpires)">Umpire view ↗</a>
+          <a class="btn ghost sm" href="umpire.html?t=${t.id}" target="_blank" style="text-decoration:none" title="Open the umpire scoring view (share this link with umpires)">Umpire view ↗</a>
           <button class="btn ghost sm" id="tDelete" style="color:var(--bad)">Delete</button>
         </div>
       </div>`;
@@ -439,40 +439,26 @@ export function createTournaments(ctx) {
   }
   function matchSettingsHtml(t) {
     const alternate = t.alternate !== false;
+    const games = tGamesOf(t);
     return `<div class="card pad stack">
       <div class="eyebrow">Match format &amp; courts</div>
-      <div class="row wrap" style="gap:14px;align-items:center">
-        <label class="divday-lbl tiny muted" title="How many courts are in use">Courts
-          <select class="divday" id="sch_courts">${[1,2,3,4,5,6,7,8].map(n => `<option ${n === t.courts ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <label class="divday-lbl tiny muted" title="How a match is won">Format
-          <select class="divday" id="sch_format">
-            <option value="race" ${t.format !== "sets" && t.format !== "tennis" ? "selected" : ""}>Race to points</option>
-            <option value="sets" ${isSets(t) ? "selected" : ""}>Sets</option>
-            <option value="tennis" ${isTennis(t) ? "selected" : ""}>Tennis (games)</option>
-          </select></label>
-        ${isTennis(t) ? `<label class="divday-lbl tiny muted" title="Games to win the set (win by 2; tiebreak at games-all)">Games to win
-          <input type="number" class="divday" id="sch_tgames" min="1" max="12" value="${tGamesOf(t)}" style="width:56px"></label>
-        <label class="divday-lbl tiny muted" title="Deuces played with advantage before the next deuce becomes sudden death (0 = no-ad)">Deuces→sudden
-          <input type="number" class="divday" id="sch_tdeuces" min="0" max="10" value="${tDeucesOf(t)}" style="width:56px"></label>`
-        : `${isSets(t) ? `<label class="divday-lbl tiny muted" title="Best of N sets (3 = first to 2 sets)">Best of
-          <select class="divday" id="sch_sets">${[1,3,5,7].map(n => `<option ${n === setsOf(t) ? "selected" : ""}>${n}</option>`).join("")}</select></label>` : ""}
-        <label class="divday-lbl tiny muted" title="Points to win ${isSets(t) ? "a set" : "the match"} (tiebreak at one below)">${isSets(t) ? "Set to" : "Race to"}
-          <input type="number" class="divday" id="sch_target" min="2" max="21" value="${targetPts(t)}" style="width:56px"></label>
-        <label class="divday-lbl tiny muted" title="Switch ends after every this many points on the running score">Switch/points
-          <input type="number" class="divday" id="sch_switch" min="1" max="12" value="${switchEvery(t)}" style="width:56px"></label>`}
-        <label class="divday-lbl tiny muted" title="Assumed length of a match, used to estimate times">Match ~mins
-          <input type="number" class="divday" id="sch_slot" min="5" max="180" step="5" value="${slotMin(t)}" style="width:66px"></label>
-        <label class="divday-lbl tiny muted" title="Warm-up countdown length">Warm-up
-          <input type="number" class="divday" id="sch_warm" min="0" max="30" value="${warmupMin(t)}" style="width:56px"></label>
-        <label class="divday-lbl tiny muted" title="Break countdown length">Break
-          <input type="number" class="divday" id="sch_break" min="0" max="30" value="${breakMin(t)}" style="width:56px"></label>
-        <label class="altcheck tiny" title="Rotate divisions so each rests between its matches">
-          <input type="checkbox" id="sch_alt" ${alternate ? "checked" : ""}> Alternate divisions on the courts</label>
+      <div class="msgrid">
+        <label class="msfield" title="How many courts are in use">Courts
+          <select class="msf" id="sch_courts">${[1,2,3,4,5,6,7,8].map(n => `<option ${n === t.courts ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+        <label class="msfield" title="Games to win the match — first to this many, win by 2">Race to
+          <input type="number" class="msf" id="sch_tgames" min="1" max="12" value="${games}"></label>
+        <label class="msfield" title="Assumed length of a match, used to estimate times">Match ~mins
+          <input type="number" class="msf" id="sch_slot" min="5" max="180" step="5" value="${slotMin(t)}"></label>
+        <label class="msfield" title="Warm-up countdown length">Warm-up
+          <input type="number" class="msf" id="sch_warm" min="0" max="30" value="${warmupMin(t)}"></label>
+        <label class="msfield" title="Break countdown length">Break
+          <input type="number" class="msf" id="sch_break" min="0" max="30" value="${breakMin(t)}"></label>
       </div>
-      ${isTennis(t) ? `<p class="tiny muted" style="margin:0">Tennis games are scored point-by-point (15/30/40, deuce, advantage) in the <a href="umpire.html" target="_blank" style="color:var(--court);font-weight:700">Umpire view</a>. The organizer sees the running game score.</p>` : ""}
-      <p class="tiny muted" style="margin:0">${alternate
-        ? `Divisions take turns on the ${t.courts} court${t.courts > 1 ? "s" : ""}: one fills the courts, then rests while the next plays.`
-        : `Each division plays all its matches, then the next division starts. Times run from call times and average match length.`}</p>
+      <label class="altcheck tiny" title="Rotate divisions so each rests between its matches">
+        <input type="checkbox" id="sch_alt" ${alternate ? "checked" : ""}> Alternate divisions on the courts</label>
+      <p class="tiny faint" style="margin:0">Games are scored 15/30/40 with deuce (win by 2) in the <a href="umpire.html?t=${t.id}" target="_blank" style="color:var(--accent);font-weight:700">Umpire view</a> — first to ${games} games wins the match. ${alternate
+        ? `Divisions take turns on the ${t.courts} court${t.courts > 1 ? "s" : ""}.`
+        : `Each division plays all its matches, then the next starts.`}</p>
     </div>`;
   }
   function scheduleSectionHtml(t) {
@@ -706,7 +692,7 @@ export function createTournaments(ctx) {
       <div class="team b"><div class="teamtag">Team B</div><div class="pl"><span class="nm">${teamName(d, m.b)}</span></div></div>
       <div class="tpoint num">${sideDisp("B")}</div>
       <div class="score-cap">Set to ${tGamesOf(t)} games · ${tDeucesOf(t) === 0 ? "no-ad" : tDeucesOf(t) + " deuces then sudden death"}</div>
-      <a class="btn cta finishbtn" href="umpire.html" target="_blank" style="display:block;text-align:center;text-decoration:none;text-wrap:balance;line-height:1.25;margin:0 14px 10px">Score this match in Umpire&nbsp;view&nbsp;↗</a>
+      <a class="btn cta finishbtn" href="umpire.html?t=${t.id}" target="_blank" style="display:block;text-align:center;text-decoration:none;text-wrap:balance;line-height:1.25;margin:0 14px 10px">Score this match in Umpire&nbsp;view&nbsp;↗</a>
       <div class="court-foot row" style="gap:8px;justify-content:center">
         <button class="btn ghost sm" data-startbreak="${d.id}:${m.id}">Break</button>
         <button class="btn ghost sm finishbtn" data-tryfinish="${d.id}:${m.id}">Match finished ✓</button></div>
@@ -1101,7 +1087,7 @@ export function createTournaments(ctx) {
       courts: parseInt(el.querySelector("#tf_courts").value, 10) || 2,
       startDate: el.querySelector("#tf_start").value,
       endDate: el.querySelector("#tf_end").value || el.querySelector("#tf_start").value,
-      divisions: [], createdAt: Date.now(),
+      format: "tennis", divisions: [], createdAt: Date.now(),
     };
     tournaments().push(t); ctx.save();
     newOpen = false; openId = t.id; render();
@@ -1179,6 +1165,15 @@ export function createTournaments(ctx) {
     ctx.save(); render();
   }
   function setTarget(n) { const t = findT(openId); if (!t) return; t.target = Math.max(2, Math.min(21, parseInt(n, 10) || 6)); ctx.save(); render(); }
+  // Every match is now the games format (15/30/40, deuce, win by 2, first to N games). Migrate
+  // any older tournament to it on open, and drop the sudden-death setting so deuce is standard.
+  function ensureTennis(t) {
+    if (!t) return;
+    let changed = false;
+    if (t.format !== "tennis") { t.format = "tennis"; changed = true; }
+    if (t.tDeuces != null) { delete t.tDeuces; changed = true; }
+    if (changed) ctx.save();
+  }
   function setFormat(fmt) { const t = findT(openId); if (!t) return; t.format = (fmt === "sets" || fmt === "tennis") ? fmt : "race"; ctx.save(); render(); }
   function setSets(n) { const t = findT(openId); if (!t) return; t.sets = Math.max(1, Math.min(7, parseInt(n, 10) || 3)); ctx.save(); render(); }
   function setTGames(n) { const t = findT(openId); if (!t) return; t.tGames = Math.max(1, Math.min(12, parseInt(n, 10) || 6)); ctx.save(); render(); }
@@ -1510,7 +1505,7 @@ export function createTournaments(ctx) {
     q("#tNew") && q("#tNew").addEventListener("click", () => { newOpen = true; render(); });
     q("#tf_cancel") && q("#tf_cancel").addEventListener("click", () => { newOpen = false; render(); });
     q("#tf_create") && q("#tf_create").addEventListener("click", createTournament);
-    el.querySelectorAll("[data-open]").forEach(c => c.addEventListener("click", () => { openId = c.dataset.open; newOpen = false; build = null; detailTab = "setup"; pf.clear(); pg.clear(); draft.clear(); render(); }));
+    el.querySelectorAll("[data-open]").forEach(c => c.addEventListener("click", () => { openId = c.dataset.open; ensureTennis(findT(openId)); newOpen = false; build = null; detailTab = "setup"; pf.clear(); pg.clear(); draft.clear(); render(); }));
     q("#tBack") && q("#tBack").addEventListener("click", () => { openId = null; build = null; pf.clear(); pg.clear(); draft.clear(); render(); });
     q("#tDelete") && q("#tDelete").addEventListener("click", () => {
       if (confirm("Delete this tournament? This can't be undone.")) {

@@ -154,7 +154,7 @@ main{max-width:860px;margin:0 auto;
 .newp{align-self:flex-start;background:none;border:1px dashed var(--border);color:var(--court);font-weight:700}
 .tb-field{position:relative}
 .rosterbox{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;
-  max-height:264px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);
+  max-height:500px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);
   border-radius:12px;padding:6px;background:var(--surface-2);
   box-shadow:0 10px 30px rgba(20,40,25,.22),0 2px 8px rgba(20,40,25,.14)}
 .rosterbox:empty{display:none}
@@ -360,6 +360,13 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   font-size:13px;line-height:1;cursor:pointer;color:var(--muted);flex:none}
 .divday-lbl{display:flex;align-items:center;gap:5px;font-weight:700}
 .divday{padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:7px;background:var(--surface);font-family:var(--fmono)}
+/* match format & courts: uniform label + control cells */
+.msgrid{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end}
+.msfield{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:700;letter-spacing:.02em;
+  text-transform:uppercase;color:var(--muted)}
+.msfield .msf{height:36px;box-sizing:border-box;padding:0 9px;font-size:14px;font-family:var(--fmono);
+  color:var(--fg);background:var(--surface);border:1px solid var(--border);border-radius:9px;width:84px}
+.msfield select.msf{padding:0 6px}
 /* quick-dates menu: a mini-row per division — name on top, date + call time below */
 .qdates{display:flex;flex-direction:column;gap:7px}
 .qdrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;
