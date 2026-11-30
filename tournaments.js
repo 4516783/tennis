@@ -252,6 +252,7 @@ export function createTournaments(ctx) {
   }
 
   let openId = null, newOpen = false, build = null; // build = { divisionId, slots: [playerId|null,…] }
+  let docRosterClose = null; // document listener that closes the roster dropdown on an outside click
   let detailTab = "setup"; // setup | schedule | courts | standings
   let finishPrompt = null; // matchId whose "no team has reached the target yet" confirm is open
   let dateChangePrompt = null; // new start date awaiting "move all games?" confirmation
@@ -1094,6 +1095,7 @@ export function createTournaments(ctx) {
     const box = ctx.mount.querySelector("#tb_search");
     const results = ctx.mount.querySelector("#tb_results");
     if (!box || !results || !build) return;
+    if (build.hideResults) { results.innerHTML = ""; return; } // dropdown closed by an outside click
     const d = findDiv(build.divisionId);
     if (!d) return;
     const q = box.value.trim().toLowerCase();
@@ -1635,10 +1637,15 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-movematch]").forEach(b => b.addEventListener("click", () => { const [did, mid, dir] = b.dataset.movematch.split(":"); moveMatch(did, mid, dir); }));
     const sb = q("#tb_search");
     if (sb) {
-      sb.addEventListener("input", () => { if (build) build.q = sb.value; updateBuildResults(); });
+      sb.addEventListener("input", () => { if (build) { build.q = sb.value; build.hideResults = false; } updateBuildResults(); });
+      sb.addEventListener("focus", () => { if (build) build.hideResults = false; updateBuildResults(); });
       const results = q("#tb_results");
       // results are (re)built by updateBuildResults after this wiring, so delegate the picks
       if (results) results.addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (b) pickPlayer(b.dataset.pick); });
+      // a click anywhere outside the search field + results closes the dropdown (builder stays open)
+      if (docRosterClose) document.removeEventListener("mousedown", docRosterClose);
+      docRosterClose = e => { if (!build) return; const field = el.querySelector(".tb-field"); if (field && !field.contains(e.target)) { build.hideResults = true; updateBuildResults(); } };
+      document.addEventListener("mousedown", docRosterClose);
       updateBuildResults();
       if (build && build.justOpened) { sb.focus(); build.justOpened = false; }
     }
