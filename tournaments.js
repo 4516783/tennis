@@ -1101,15 +1101,22 @@ export function createTournaments(ctx) {
     let list = players().filter(p => !used.has(p.id));
     if (q) list = list.filter(p => p.name.toLowerCase().includes(q) || (p.reclub || "").toLowerCase().includes(q));
     const want = d.category === "mixed" ? null : (d.category === "womens" ? "f" : "m");
-    const hl = p => tierOf(p.rating).cls === d.grade && (!want || !p.gender || p.gender === want);
-    list.sort((a, b) => (hl(b) - hl(a)) || (b.rating - a.rating));
-    list = list.slice(0, 30);
+    // Gender: a women's division never lists men and a men's division never lists women
+    // (players with no gender set still appear so they can be found); mixed lists everyone.
+    list = list.filter(p => !want || !p.gender || p.gender === want);
+    // Level order: the division's own grade first, then each lower grade in turn (B1 → B2 → C1 …),
+    // then any higher grades after; a stronger rating breaks ties inside a grade.
+    const divIdx = GRADES.indexOf(d.grade);
+    const levelRank = p => { const gi = GRADES.indexOf(tierOf(p.rating).cls); if (gi < 0) return 999; const diff = gi - divIdx; return diff >= 0 ? diff : 100 - diff; };
+    const hl = p => tierOf(p.rating).cls === d.grade;
+    list.sort((a, b) => (levelRank(a) - levelRank(b)) || (b.rating - a.rating));
+    list = list.slice(0, 40);
     results.innerHTML = list.length ? list.map(p => {
       const g = p.gender ? `<span class="gchip ${p.gender}">${p.gender === "f" ? "W" : "M"}</span>` : "";
       const rc = p.reclub ? ` <span class="reclub">${esc(p.reclub)}</span>` : "";
       return `<div class="sres ${hl(p) ? "hl" : ""}"><span class="nm">${esc(p.name)}${rc}</span>${ctx.tierChip(p.rating)}${g}` +
         `<button class="btn sm primary addbtn" data-pick="${p.id}" aria-label="Add ${esc(p.name)}">+</button></div>`;
-    }).join("") : `<p class="tiny faint" style="margin:2px 0">${q ? "No matching players." : "Type a name to find a player."}</p>`;
+    }).join("") : `<p class="tiny faint" style="margin:2px 0">${q ? "No matching players." : `No eligible ${want === "f" ? "women" : want === "m" ? "men" : "players"} in the roster yet.`}</p>`;
   }
 
   /* ---------- actions ---------- */
