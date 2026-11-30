@@ -1075,14 +1075,15 @@ export function createTournaments(ctx) {
     const q = box.value.trim().toLowerCase();
     const used = new Set([...d.teams.flatMap(tm => tm.players), ...build.slots.filter(Boolean)]);
     let list = players().filter(p => !used.has(p.id));
-    if (q) list = list.filter(p => p.name.toLowerCase().includes(q));
+    if (q) list = list.filter(p => p.name.toLowerCase().includes(q) || (p.reclub || "").toLowerCase().includes(q));
     const want = d.category === "mixed" ? null : (d.category === "womens" ? "f" : "m");
     const hl = p => tierOf(p.rating).cls === d.grade && (!want || !p.gender || p.gender === want);
     list.sort((a, b) => (hl(b) - hl(a)) || (b.rating - a.rating));
     list = list.slice(0, 30);
     results.innerHTML = list.length ? list.map(p => {
       const g = p.gender ? `<span class="gchip ${p.gender}">${p.gender === "f" ? "W" : "M"}</span>` : "";
-      return `<div class="sres ${hl(p) ? "hl" : ""}"><span class="nm">${esc(p.name)}</span>${ctx.tierChip(p.rating)}${g}` +
+      const rc = p.reclub ? ` <span class="reclub">${esc(p.reclub)}</span>` : "";
+      return `<div class="sres ${hl(p) ? "hl" : ""}"><span class="nm">${esc(p.name)}${rc}</span>${ctx.tierChip(p.rating)}${g}` +
         `<button class="btn sm primary addbtn" data-pick="${p.id}" aria-label="Add ${esc(p.name)}">+</button></div>`;
     }).join("") : `<p class="tiny faint" style="margin:2px 0">${q ? "No matching players." : "Type a name to find a player."}</p>`;
   }

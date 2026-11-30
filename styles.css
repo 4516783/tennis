@@ -149,6 +149,9 @@ main{max-width:860px;margin:0 auto;
 .sres{display:flex;align-items:center;gap:10px;border:1px solid var(--border);border-radius:10px;
   padding:7px 10px;background:var(--surface)}
 .sres .nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reclub{font-weight:600;color:var(--faint);font-size:.92em}
+.reclub::before{content:"“"}
+.reclub::after{content:"”"}
 .sres .lv{margin-left:auto;font-family:var(--fmono);font-size:12.5px;color:var(--muted);flex:none}
 .sres .addbtn{flex:none;width:36px;height:32px;padding:0;font-size:19px;line-height:1}
 .newp{align-self:flex-start;background:none;border:1px dashed var(--border);color:var(--court);font-weight:700}

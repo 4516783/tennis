@@ -517,9 +517,9 @@ function updateSearch() {
   if (!box || !results) return;
   const raw = box.value.trim(), ql = raw.toLowerCase();
   if (!ql) { results.innerHTML = `<p class="tiny faint" style="margin:2px 0">Type a name to add someone. Not on the roster? Type their full name and tap “Add new”.</p>`; return; }
-  const matches = S.players.filter(p => !p.present && p.name.toLowerCase().includes(ql)).slice(0, 25);
+  const matches = S.players.filter(p => !p.present && (p.name.toLowerCase().includes(ql) || (p.reclub || "").toLowerCase().includes(ql))).slice(0, 25);
   let html = matches.map(p =>
-    `<div class="sres"><span class="nm">${esc(p.name)}</span>${tierChip(p.rating)}<span class="lv">${p.rating.toFixed(2)}</span>` +
+    `<div class="sres"><span class="nm">${esc(p.name)}${p.reclub ? ` <span class="reclub">${esc(p.reclub)}</span>` : ""}</span>${tierChip(p.rating)}<span class="lv">${p.rating.toFixed(2)}</span>` +
     `<button class="btn sm primary addbtn" data-add="${p.id}" aria-label="Add ${esc(p.name)}">+</button></div>`).join("");
   const exact = S.players.some(p => p.name.toLowerCase() === ql);
   if (!matches.length && exact) html += `<p class="tiny faint" style="margin:2px 0">“${esc(raw)}” is already playing tonight.</p>`;
@@ -581,6 +581,7 @@ function renderPlayers() {
     </div>
     <form class="card pad row wrap" id="addForm" hidden style="gap:10px;align-items:flex-end">
       <label class="field grow">Name<input type="text" id="np_name" placeholder="e.g. Alex M." autocomplete="off"></label>
+      <label class="field grow">Reclub name<input type="text" id="np_reclub" placeholder="nickname (optional)" autocomplete="off"></label>
       <label class="field">Gender<select id="np_gender"><option value="">—</option><option value="f">Women</option><option value="m">Men</option></select></label>
       <label class="field">Level${gradeSelect("np_grade", "C1")}</label>
       <label class="field">Age<input type="number" id="np_age" placeholder="—" min="4" max="99" style="width:84px"></label>
@@ -599,7 +600,7 @@ function genderChip(g) {
 }
 function playerRow(p) {
   return `<tr class="prow" data-pid="${p.id}" tabindex="0">
-    <td><b>${esc(p.name)}</b>${p.present ? ` <span class="tiny" style="color:var(--court)">• here</span>` : ""}</td>
+    <td><b>${esc(p.name)}</b>${p.reclub ? ` <span class="reclub">${esc(p.reclub)}</span>` : ""}${p.present ? ` <span class="tiny" style="color:var(--court)">• here</span>` : ""}</td>
     <td>${genderChip(p.gender)}</td>
     <td>${tierChip(p.rating)}</td>
     <td class="r num">${ageDisplay(p)}</td>
@@ -894,6 +895,7 @@ function wirePlayers() {
     if (!name) return;
     const r = GRADE_RATING[el.querySelector("#np_grade").value] || 3.5;
     const p = makePlayer(name, r, el.querySelector("#np_gender").value || null);
+    p.reclub = el.querySelector("#np_reclub").value.trim() || null;
     const ageV = el.querySelector("#np_age").value.trim();
     p.age = ageV === "" ? null : Math.max(4, Math.min(99, parseInt(ageV, 10) || 0));
     p.ageGroup = el.querySelector("#np_agegrp").value || "adult";
@@ -921,6 +923,7 @@ function openProfile(pid) {
         <button class="btn ghost sm" data-x>Close</button>
       </div>
       <label class="field">Name<input type="text" id="pf_name" value="${esc(p.name)}" autocomplete="off"></label>
+      <label class="field">Reclub name<input type="text" id="pf_reclub" value="${esc(p.reclub || "")}" placeholder="nickname (optional)" autocomplete="off"></label>
       <div class="row wrap" style="gap:10px">
         <label class="field">Gender
           <select id="pf_gender">
@@ -951,6 +954,7 @@ function openProfile(pid) {
   overlay.querySelector("[data-save]").addEventListener("click", () => {
     const name = overlay.querySelector("#pf_name").value.trim();
     if (name) p.name = name;
+    p.reclub = overlay.querySelector("#pf_reclub").value.trim() || null;
     p.gender = overlay.querySelector("#pf_gender").value || null;
     p.rating = ratingForGrade(overlay.querySelector("#pf_grade").value, p.rating);
     const ageV = overlay.querySelector("#pf_age").value.trim();

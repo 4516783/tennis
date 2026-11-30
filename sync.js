@@ -31,6 +31,16 @@ async function upsert(table, rows) {
   });
   if (!res.ok) throw new Error(`${table}: ${res.status} ${await res.text()}`);
 }
+// Push members; if the optional `reclub` column hasn't been added to the table yet,
+// Postgres rejects it (PGRST204 / "column ... does not exist") — retry without it so
+// the rest of the roster still syncs. Once the column exists, reclub flows normally.
+async function upsertMembers(rows) {
+  try { await upsert("members", rows); }
+  catch (e) {
+    if (/reclub/i.test(String(e && e.message || e))) await upsert("members", rows.map(({ reclub, ...r }) => r));
+    else throw e;
+  }
+}
 async function selectAll(table) {
   const res = await fetch(`${BASE}/${table}?select=*`, { headers: HEADERS });
   if (!res.ok) throw new Error(`${table}: ${res.status} ${await res.text()}`);
@@ -46,7 +56,7 @@ const nowISO = () => new Date().toISOString();
 const TFIELDS = ["alternate", "slotMin", "target", "warmupMin", "breakMin", "switchEvery", "format", "sets", "tGames", "tDeuces", "tTb", "ctStart", "ctGap"];
 function memberRows(players) {
   return players.map(p => ({
-    id: p.id, name: p.name, rating: p.rating, gender: p.gender || null,
+    id: p.id, name: p.name, reclub: p.reclub || null, rating: p.rating, gender: p.gender || null,
     reliability: p.reliability || 0, games: p.games || 0, wins: p.wins || 0, losses: p.losses || 0,
     updated_at: nowISO(),
   }));
@@ -64,7 +74,7 @@ function tournamentRows(ts) {
 }
 function rowToMember(r) {
   return {
-    id: r.id, name: r.name, rating: Number(r.rating), gender: r.gender,
+    id: r.id, name: r.name, reclub: r.reclub || null, rating: Number(r.rating), gender: r.gender,
     reliability: Number(r.reliability) || 0, games: r.games || 0, wins: r.wins || 0, losses: r.losses || 0,
     age: null, ageGroup: "adult", present: false, arr: 0, gamesTonight: 0, lastRound: -99, delta: 0,
   };
@@ -138,9 +148,13 @@ function mergeTournament(b, l, r) {
   return t;
 }
 function mergeMember(b, l, r) {
-  // choose by whether the synced fields changed locally; always keep local-only fields
+  // choose by whether the synced fields changed locally; always keep local-only fields.
   const chosen = (b && stable(syncKey(l)) !== stable(syncKey(b))) ? l : r;
-  return { ...chosen, age: l.age, ageGroup: l.ageGroup, present: l.present, arr: l.arr, gamesTonight: l.gamesTonight, lastRound: l.lastRound, delta: l.delta };
+  // reclub (nickname) is local-preferred: a nickname set on this device always sticks (so it
+  // survives even before the DB column exists), and fills in from the cloud only where this
+  // device has none — so it still propagates across devices once the column is added.
+  const reclub = (l.reclub != null && l.reclub !== "") ? l.reclub : (r.reclub || null);
+  return { ...chosen, reclub, age: l.age, ageGroup: l.ageGroup, present: l.present, arr: l.arr, gamesTonight: l.gamesTonight, lastRound: l.lastRound, delta: l.delta };
 }
 const syncKey = p => ({ name: p.name, rating: p.rating, gender: p.gender, reliability: p.reliability, games: p.games, wins: p.wins, losses: p.losses });
 
@@ -162,7 +176,7 @@ export async function syncNow(S) {
   S.tournaments = mergeList(base.tournaments ? Object.values(base.tournaments) : [], S.tournaments, remoteT, mergeTournament);
   S.players = mergeList(base.members ? Object.values(base.members) : [], S.players, remoteM, mergeMember);
 
-  await upsert("members", memberRows(S.players));
+  await upsertMembers(memberRows(S.players));
   await upsert("tournaments", tournamentRows(S.tournaments));
 
   base.tournaments = {}; S.tournaments.forEach(t => { base.tournaments[t.id] = clone(t); });
