@@ -498,8 +498,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .tpoint{text-align:center;font-family:var(--fmono);font-weight:800;font-size:40px;line-height:1;
   color:var(--court);margin:2px 0 6px}
 /* grade-coloured header bar on division-scoped cards */
-.divcard{position:relative;overflow:hidden}
-.divcard::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:var(--gbar,var(--border))}
+.divcard{position:relative}
+.divcard::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:var(--gbar,var(--border));border-radius:var(--radius) var(--radius) 0 0}
 .gradedot{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--gbar);margin-right:6px;vertical-align:middle;flex:none}
 
 /* home dashboard + section sub-nav */
