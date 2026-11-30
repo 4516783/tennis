@@ -46,6 +46,7 @@ export function createTournaments(ctx) {
   const isTennis = t => t && t.format === "tennis";
   const tGamesOf = t => Math.max(1, (t && t.tGames) || 6); // games to win the set
   const tDeucesOf = t => (t && t.tDeuces != null) ? Math.max(0, t.tDeuces) : 3; // deuces before sudden death
+  const noAd = t => t && t.tDeuces === 0; // true = no-ad (next point wins at 40–40); else win by 2
   const targetPts = t => isTennis(t) ? tGamesOf(t) : Math.max(2, (t && t.target) || 6); // games (tennis) or race points
   const isSets = t => t && t.format === "sets";
   const setsOf = t => Math.max(1, (t && t.sets) || 3); // best of N
@@ -445,8 +446,13 @@ export function createTournaments(ctx) {
       <div class="msgrid">
         <label class="msfield" title="How many courts are in use">Courts
           <select class="msf" id="sch_courts">${[1,2,3,4,5,6,7,8].map(n => `<option ${n === t.courts ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-        <label class="msfield" title="Games to win the match — first to this many, win by 2">Race to
+        <label class="msfield" title="Games to win the match — first to this many">Race to
           <input type="number" class="msf" id="sch_tgames" min="1" max="12" value="${games}"></label>
+        <label class="msfield" title="At 40–40: Win by 2 plays advantage; Sudden death means the next point wins the game (no-ad)">Deuce
+          <select class="msf mswide" id="sch_deuce">
+            <option value="adv" ${noAd(t) ? "" : "selected"}>Win by 2</option>
+            <option value="noad" ${noAd(t) ? "selected" : ""}>Sudden death</option>
+          </select></label>
         <label class="msfield" title="Assumed length of a match, used to estimate times">Match ~mins
           <input type="number" class="msf" id="sch_slot" min="5" max="180" step="5" value="${slotMin(t)}"></label>
         <label class="msfield" title="Warm-up countdown length">Warm-up
@@ -456,7 +462,7 @@ export function createTournaments(ctx) {
       </div>
       <label class="altcheck tiny" title="Rotate divisions so each rests between its matches">
         <input type="checkbox" id="sch_alt" ${alternate ? "checked" : ""}> Alternate divisions on the courts</label>
-      <p class="tiny faint" style="margin:0">Games are scored 15/30/40 with deuce (win by 2) in the <a href="umpire.html?t=${t.id}" target="_blank" style="color:var(--accent);font-weight:700">Umpire view</a> — first to ${games} games wins the match. ${alternate
+      <p class="tiny faint" style="margin:0">Games are scored 15/30/40, ${noAd(t) ? "sudden death at 40–40 (next point wins)" : "deuce played to win by 2"}, in the <a href="umpire.html?t=${t.id}" target="_blank" style="color:var(--accent);font-weight:700">Umpire view</a> — first to ${games} games wins the match. ${alternate
         ? `Divisions take turns on the ${t.courts} court${t.courts > 1 ? "s" : ""}.`
         : `Each division plays all its matches, then the next starts.`}</p>
     </div>`;
@@ -1165,8 +1171,15 @@ export function createTournaments(ctx) {
     if (!t) return;
     let changed = false;
     if (t.format !== "tennis") { t.format = "tennis"; changed = true; }
-    if (t.tDeuces != null) { delete t.tDeuces; changed = true; }
+    // normalise the old "N deuces then sudden death" setting to the new binary:
+    // keep 0 (no-ad); anything else becomes plain win-by-2.
+    if (t.tDeuces != null && t.tDeuces !== 0) { delete t.tDeuces; changed = true; }
     if (changed) ctx.save();
+  }
+  function setDeuceMode(mode) {
+    const t = findT(openId); if (!t) return;
+    if (mode === "noad") t.tDeuces = 0; else delete t.tDeuces;
+    ctx.save(); render();
   }
   function setFormat(fmt) { const t = findT(openId); if (!t) return; t.format = (fmt === "sets" || fmt === "tennis") ? fmt : "race"; ctx.save(); render(); }
   function setSets(n) { const t = findT(openId); if (!t) return; t.sets = Math.max(1, Math.min(7, parseInt(n, 10) || 3)); ctx.save(); render(); }
@@ -1538,6 +1551,7 @@ export function createTournaments(ctx) {
     const ss = q("#sch_slot"); if (ss) ss.addEventListener("change", () => setSlot(ss.value));
     const stg = q("#sch_target"); if (stg) stg.addEventListener("change", () => setTarget(stg.value));
     const sfmt = q("#sch_format"); if (sfmt) sfmt.addEventListener("change", () => setFormat(sfmt.value));
+    const sdc = q("#sch_deuce"); if (sdc) sdc.addEventListener("change", () => setDeuceMode(sdc.value));
     const snum = q("#sch_sets"); if (snum) snum.addEventListener("change", () => setSets(snum.value));
     const stg2 = q("#sch_tgames"); if (stg2) stg2.addEventListener("change", () => setTGames(stg2.value));
     const std = q("#sch_tdeuces"); if (std) std.addEventListener("change", () => setTDeuces(std.value));

@@ -367,6 +367,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .msfield .msf{height:36px;box-sizing:border-box;padding:0 9px;font-size:14px;font-family:var(--fmono);
   color:var(--fg);background:var(--surface);border:1px solid var(--border);border-radius:9px;width:84px}
 .msfield select.msf{padding:0 6px}
+.msfield .msf.mswide{width:124px}
 /* quick-dates menu: a mini-row per division — name on top, date + call time below */
 .qdates{display:flex;flex-direction:column;gap:7px}
 .qdrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;
