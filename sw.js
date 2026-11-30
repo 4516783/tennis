@@ -2,7 +2,7 @@
 // Network-first for our own files so updates always show when online, with a
 // cache fallback so the app still runs offline at the court. Bump CACHE to
 // force older installs to drop their old cache.
-const CACHE = "court-sense-v35";
+const CACHE = "court-sense-v36";
 const ASSETS = [
   "./",
   "index.html",
@@ -22,7 +22,15 @@ const ASSETS = [
 ];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // Fetch install assets with cache:"reload" so a fresh deploy isn't seeded from the
+  // browser's stale HTTP cache (GitHub Pages serves assets with a ~10-min max-age).
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.all(ASSETS.map(u =>
+        fetch(u, { cache: "reload" }).then(r => { if (r && r.ok) return c.put(u, r); }).catch(() => {})
+      )))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", e => {
@@ -37,9 +45,10 @@ self.addEventListener("fetch", e => {
   const req = e.request;
   if (req.method !== "GET") return;
   if (new URL(req.url).origin !== location.origin) return; // let fonts etc. hit the network directly
-  // Network-first: always try fresh, update the cache, fall back to cache offline.
+  // Network-first, bypassing the browser HTTP cache (cache:"reload") so a new deploy
+  // shows immediately instead of waiting out GitHub Pages' max-age; fall back to cache offline.
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: "reload" })
       .then(res => {
         if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
         return res;
