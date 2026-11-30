@@ -387,6 +387,15 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   position:relative;z-index:10;pointer-events:none;transform:scale(1.03)}
 .ctrow.dragging .cthandle{cursor:grabbing;color:var(--accent)}
 .ctrow:not(.dragging){transition:transform .14s ease}
+/* call-times controls row: one shared height, vertically centred */
+.ctctls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:2px}
+.ctlbl{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12px;color:var(--muted)}
+.ctctls input{height:40px;box-sizing:border-box;padding:0 10px;font-size:14px;font-family:var(--fmono);
+  border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--fg)}
+.ctctls #ct_start{width:132px}
+.ctctls .gnum{width:56px;text-align:center;padding:0 6px}
+.ctunit{font-size:12px;font-weight:700;color:var(--faint)}
+.ctgen{height:40px;padding:0 18px;margin-left:auto}
 /* full-screen confirm modal (used by the "move all games?" prompt) */
 .pagemodal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;
   background:color-mix(in srgb,var(--court-deep) 62%,transparent);backdrop-filter:blur(2px)}

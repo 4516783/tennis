@@ -387,13 +387,13 @@ export function createTournaments(ctx) {
       <div class="eyebrow">Call times</div>
       <p class="tiny faint" style="margin:0">Tick the divisions playing and order them, then set a start time and gap and tap Generate to fill the call times. Adjust any day or time right here — the last change wins.</p>
       <div class="ctlist">${rows}</div>
-      <div class="row wrap" style="gap:12px;align-items:flex-end">
-        <label class="divday-lbl tiny muted">Start time
+      <div class="ctctls">
+        <label class="ctlbl">Start time
           <input type="time" id="ct_start" value="${start}"></label>
-        <span class="divday-lbl tiny muted" style="gap:6px">Gap
-          <input type="number" id="ct_gaph" min="0" max="8" value="${Math.floor(gap / 60)}" style="width:54px" aria-label="Gap hours"> <span class="tiny faint">hr</span>
-          <input type="number" id="ct_gapm" min="0" max="59" step="5" value="${gap % 60}" style="width:54px" aria-label="Gap minutes"> <span class="tiny faint">min</span></span>
-        <button class="btn cta" id="ct_gen">Generate call times</button>
+        <span class="ctlbl">Gap
+          <input type="number" id="ct_gaph" class="gnum" min="0" max="8" value="${Math.floor(gap / 60)}" aria-label="Gap hours"><span class="ctunit">hr</span>
+          <input type="number" id="ct_gapm" class="gnum" min="0" max="59" step="5" value="${gap % 60}" aria-label="Gap minutes"><span class="ctunit">min</span></span>
+        <button class="btn cta ctgen" id="ct_gen">Generate call times</button>
       </div>
     </div>`;
   }
