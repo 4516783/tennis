@@ -2,8 +2,10 @@
 // Create tournaments (round-robin or single elimination), add divisions
 // (category + discipline + letter grade), and enter teams from the roster.
 // Matches, standings and scheduling are later phases.
-import { TIERS, tierOf } from "./engine.js";
+import { TIERS, tierOf, makePlayer } from "./engine.js";
 import { tennisCfg, pointLabel, isSuddenDeath } from "./tennis.js";
+
+const GRADE_RATING = { D2: 2.0, D1: 2.6, C2: 3.0, C1: 3.4, B2: 3.8, B1: 4.2, A2: 4.6, A1: 5.0 };
 
 const CATS = [["womens", "Women's"], ["mens", "Men's"], ["mixed", "Mixed"]];
 const DISCS = [["doubles", "Doubles"], ["singles", "Singles"]];
@@ -253,6 +255,7 @@ export function createTournaments(ctx) {
 
   let openId = null, newOpen = false, build = null; // build = { divisionId, slots: [playerId|null,…] }
   let docRosterClose = null; // document listener that closes the roster dropdown on an outside click
+  let newPlayerPrompt = null; // { name } when the "add a new player to the roster" modal is open
   let detailTab = "setup"; // setup | schedule | courts | standings
   let finishPrompt = null; // matchId whose "no team has reached the target yet" confirm is open
   let dateChangePrompt = null; // new start date awaiting "move all games?" confirmation
@@ -447,6 +450,51 @@ export function createTournaments(ctx) {
     delDivPrompt = null; ctx.save(); render();
   }
   function cancelDelDiv() { delDivPrompt = null; render(); }
+  function newPlayerModalHtml() {
+    if (!newPlayerPrompt || !build) return "";
+    const d = findDiv(build.divisionId); if (!d) return "";
+    const defGrade = d.grade;
+    const defGender = d.category === "womens" ? "f" : d.category === "mens" ? "m" : "";
+    return `<div class="pagemodal"><div class="wonpanel">
+      <div class="woneyebrow">New player</div>
+      <div class="wontitle">Add a player to the roster</div>
+      <div class="npform">
+        <label class="divday-lbl tiny muted" style="flex-direction:column;align-items:stretch;gap:4px">Name
+          <input type="text" id="np2_name" value="${esc(newPlayerPrompt.name || "")}" autocomplete="off"></label>
+        <div class="row" style="gap:10px">
+          <label class="divday-lbl tiny muted" style="flex-direction:column;align-items:stretch;gap:4px;flex:1">Level
+            <select id="np2_grade">${GRADES.map(g => `<option ${g === defGrade ? "selected" : ""}>${g}</option>`).join("")}</select></label>
+          <label class="divday-lbl tiny muted" style="flex-direction:column;align-items:stretch;gap:4px;flex:1">Gender
+            <select id="np2_gender">
+              <option value="" ${defGender === "" ? "selected" : ""}>—</option>
+              <option value="f" ${defGender === "f" ? "selected" : ""}>Women</option>
+              <option value="m" ${defGender === "m" ? "selected" : ""}>Men</option>
+            </select></label>
+        </div>
+      </div>
+      <div class="wonbtns">
+        <button class="btn cta" data-createnewplayer="1">Add player</button>
+        <button class="btn ghost" data-cancelnewplayer="1">Cancel</button>
+      </div></div></div>`;
+  }
+  function openNewPlayer(name) { newPlayerPrompt = { name: (name || "").trim() }; render(); }
+  function cancelNewPlayer() { newPlayerPrompt = null; render(); }
+  function createNewPlayer() {
+    const el = ctx.mount;
+    const name = el.querySelector("#np2_name").value.trim();
+    if (!name) { el.querySelector("#np2_name").focus(); return; }
+    const grade = el.querySelector("#np2_grade").value;
+    const gender = el.querySelector("#np2_gender").value || null;
+    const p = makePlayer(name, GRADE_RATING[grade] || 3.5, gender);
+    ctx.state.players.push(p);
+    const d = build && findDiv(build.divisionId);
+    if (d) {
+      if (teamSize(d) === 1) d.teams.push({ id: uid("tm"), players: [p.id] });
+      else { const i = build.slots.indexOf(null); if (i >= 0) build.slots[i] = p.id; }
+      build.justOpened = true; build.hideResults = false; build.q = "";
+    }
+    newPlayerPrompt = null; ctx.save(); render();
+  }
   function dateModalHtml() {
     if (!dateChangePrompt) return "";
     return `<div class="pagemodal"><div class="wonpanel">
@@ -459,7 +507,7 @@ export function createTournaments(ctx) {
       </div></div></div>`;
   }
   function setupTabHtml(t) {
-    let h = dateModalHtml() + batchModalHtml() + delDivModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
+    let h = dateModalHtml() + batchModalHtml() + delDivModalHtml() + newPlayerModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     const today = todayISO();
     const sorted = [...t.divisions].sort((a, b) => {
@@ -1080,7 +1128,10 @@ export function createTournaments(ctx) {
       <div class="eyebrow" style="margin-bottom:6px">${singles ? "Add players" : "New team — 2 players"}</div>
       ${singles ? "" : `<div class="row wrap" style="gap:8px;margin-bottom:8px">${slots}</div>`}
       <div class="tb-field">
-        <input type="text" id="tb_search" value="${esc(build.q || "")}" placeholder="Search roster — ${catLabel(d.category)} ${d.grade} highlighted" autocomplete="off">
+        <div class="tb-searchrow">
+          <input type="text" id="tb_search" value="${esc(build.q || "")}" placeholder="Search roster — ${catLabel(d.category)} ${d.grade} highlighted" autocomplete="off">
+          <button class="btn sm" data-newplayer="1" title="Add a player who isn't on the roster yet">+ New player</button>
+        </div>
         <div id="tb_results" class="stack rosterbox" style="gap:5px"></div>
       </div>
       <div class="row" style="gap:8px;justify-content:flex-end;margin-top:8px">
@@ -1098,7 +1149,7 @@ export function createTournaments(ctx) {
     if (build.hideResults) { results.innerHTML = ""; return; } // dropdown closed by an outside click
     const d = findDiv(build.divisionId);
     if (!d) return;
-    const q = box.value.trim().toLowerCase();
+    const raw = box.value.trim(), q = raw.toLowerCase();
     const used = new Set([...d.teams.flatMap(tm => tm.players), ...build.slots.filter(Boolean)]);
     let list = players().filter(p => !used.has(p.id));
     if (q) list = list.filter(p => p.name.toLowerCase().includes(q) || (p.reclub || "").toLowerCase().includes(q));
@@ -1118,7 +1169,9 @@ export function createTournaments(ctx) {
       const rc = p.reclub ? ` <span class="reclub">${esc(p.reclub)}</span>` : "";
       return `<div class="sres ${hl(p) ? "hl" : ""}"><span class="nm">${esc(p.name)}${rc}</span>${ctx.tierChip(p.rating)}${g}` +
         `<button class="btn sm primary addbtn" data-pick="${p.id}" aria-label="Add ${esc(p.name)}">+</button></div>`;
-    }).join("") : `<p class="tiny faint" style="margin:2px 0">${q ? "No matching players." : `No eligible ${want === "f" ? "women" : want === "m" ? "men" : "players"} in the roster yet.`}</p>`;
+    }).join("") : (q
+      ? `<div class="nomatch"><span class="tiny faint">No one matches “${esc(raw)}”.</span><button class="btn sm primary" data-newplayer="1">+ Add as a new player</button></div>`
+      : `<p class="tiny faint" style="margin:2px 0">No eligible ${want === "f" ? "women" : want === "m" ? "men" : "players"} in the roster yet.</p>`);
   }
 
   /* ---------- actions ---------- */
@@ -1579,6 +1632,9 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-deldiv]").forEach(b => b.addEventListener("click", () => { delDivPrompt = b.dataset.deldiv; render(); }));
     { const cdd = q("[data-confirmdeldiv]"); if (cdd) cdd.addEventListener("click", () => confirmDelDiv(cdd.dataset.confirmdeldiv)); }
     { const xdd = q("[data-canceldeldiv]"); if (xdd) xdd.addEventListener("click", cancelDelDiv); }
+    el.querySelectorAll("[data-newplayer]").forEach(b => b.addEventListener("click", () => { const sb = q("#tb_search"); openNewPlayer(sb ? sb.value : ""); }));
+    { const cnp = q("[data-createnewplayer]"); if (cnp) cnp.addEventListener("click", createNewPlayer); }
+    { const xnp = q("[data-cancelnewplayer]"); if (xnp) xnp.addEventListener("click", cancelNewPlayer); }
     el.querySelectorAll("[data-delteam]").forEach(b => b.addEventListener("click", () => { const [did, tid] = b.dataset.delteam.split(":"); const d = findDiv(did); if (d) { d.teams = d.teams.filter(tm => tm.id !== tid); ctx.save(); render(); } }));
     el.querySelectorAll("[data-buildteam]").forEach(b => b.addEventListener("click", () => { const d = findDiv(b.dataset.buildteam); if (d) { build = { divisionId: d.id, slots: new Array(teamSize(d)).fill(null), justOpened: true }; render(); } }));
     el.querySelectorAll("[data-cancelbuild]").forEach(b => b.addEventListener("click", () => { build = null; render(); }));
@@ -1641,7 +1697,10 @@ export function createTournaments(ctx) {
       sb.addEventListener("focus", () => { if (build) build.hideResults = false; updateBuildResults(); });
       const results = q("#tb_results");
       // results are (re)built by updateBuildResults after this wiring, so delegate the picks
-      if (results) results.addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (b) pickPlayer(b.dataset.pick); });
+      if (results) results.addEventListener("click", e => {
+        const pick = e.target.closest("[data-pick]"); if (pick) { pickPlayer(pick.dataset.pick); return; }
+        const np = e.target.closest("[data-newplayer]"); if (np) openNewPlayer(sb.value);
+      });
       // a click anywhere outside the search field + results closes the dropdown (builder stays open)
       if (docRosterClose) document.removeEventListener("mousedown", docRosterClose);
       docRosterClose = e => { if (!build) return; const field = el.querySelector(".tb-field"); if (field && !field.contains(e.target)) { build.hideResults = true; updateBuildResults(); } };

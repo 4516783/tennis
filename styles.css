@@ -158,6 +158,12 @@ main{max-width:860px;margin:0 auto;
 .sres .addbtn{flex:none;width:36px;height:32px;padding:0;font-size:19px;line-height:1}
 .newp{align-self:flex-start;background:none;border:1px dashed var(--border);color:var(--court);font-weight:700}
 .tb-field{position:relative}
+.tb-searchrow{display:flex;gap:8px;align-items:center}
+.tb-searchrow #tb_search{flex:1;min-width:0}
+.tb-searchrow .btn{flex:none;white-space:nowrap}
+.nomatch{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:8px 6px}
+.npform{display:flex;flex-direction:column;gap:10px;margin:12px 0;text-align:left}
+.npform input,.npform select{width:100%}
 .rosterbox{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;
   max-height:500px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--border);
   border-radius:12px;padding:6px;background:var(--surface-2);
