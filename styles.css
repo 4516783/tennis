@@ -367,19 +367,29 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .qdlabel{flex:1 1 100%;font-weight:700;font-size:13px;position:relative;padding-left:11px;min-width:0}
 .qdlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
 .qd{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 7px}
-/* call times: one thin line per division — name, short day & time, then controls (drag outermost) */
+/* call times: one line per division on wide screens — name, day & time, controls (drag outermost);
+   on phones it stacks to [name + controls] over [day + time] so the fields stay together */
 .ctlist{display:flex;flex-direction:column;gap:6px}
-.ctrow{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;
+.ctrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:6px 10px;
   border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
-.ctrail{flex:none;display:flex;align-items:center;gap:5px;margin-left:auto}
-.ctf{flex:none;font-size:13px;padding:5px 6px}
-.ctdate{width:134px}
-.cttime2{width:108px}
+.ctlabel{flex:1 1 140px;min-width:0;font-weight:700;font-size:13px;position:relative;padding-left:11px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctfields{display:flex;gap:6px;flex:0 1 auto}
+.ctf{font-size:13px;padding:5px 6px}
+.ctdate{flex:1 1 132px;min-width:128px}
+.cttime2{flex:1 1 110px;min-width:106px}
+.ctrail{flex:none;display:flex;align-items:center;gap:5px}
 .ctrow.off{opacity:.5}
 .ctchk{display:flex;align-items:center;flex:none}
 .ctchk input{width:17px;height:17px}
-.ctlabel{flex:1 1 120px;min-width:60px;font-weight:700;font-size:13px;position:relative;padding-left:11px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.batchtag{font-weight:700;font-size:10px;letter-spacing:.03em;text-transform:uppercase;color:var(--faint);
+  background:color-mix(in srgb,var(--faint) 16%,transparent);border-radius:5px;padding:1px 5px;margin-left:4px}
+@media (max-width:560px){
+  .ctrow .ctlabel{order:1;flex:1 1 auto}
+  .ctrow .ctrail{order:2;margin-left:auto}
+  .ctrow .ctfields{order:3;flex:1 1 100%}
+  .ctrow .ctf{flex:1 1 0;min-width:0}
+}
 .ctlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
 .cthandle{flex:none;cursor:grab;color:var(--faint);font-size:16px;line-height:1;padding:0 2px;
   touch-action:none;user-select:none;-webkit-user-select:none}

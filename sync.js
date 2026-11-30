@@ -112,7 +112,7 @@ function mergeList(bArr, lArr, rArr, after) {
 function mergeDivision(b, l, r) {
   b = b || {};
   const d = { ...r };
-  ["category", "discipline", "grade", "day", "callTime", "rotOrder", "ctOrder", "ctSkip"].forEach(k => { d[k] = pick(b[k], l[k], r[k]); });
+  ["category", "discipline", "grade", "day", "callTime", "rotOrder", "ctOrder", "ctSkip", "batch"].forEach(k => { d[k] = pick(b[k], l[k], r[k]); });
   d.teams = mergeList(b.teams, l.teams, r.teams);
   d.matches = mergeList(b.matches, l.matches, r.matches, mergeMatch)
     .sort((x, y) => ((x.ord != null ? x.ord : x.slot || 0) - (y.ord != null ? y.ord : y.slot || 0)));

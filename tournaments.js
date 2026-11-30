@@ -25,7 +25,12 @@ export function createTournaments(ctx) {
   const findT = id => tournaments().find(t => t.id === id);
   const catLabel = c => (CATS.find(x => x[0] === c) || [])[1] || c;
   const discLabel = d => (DISCS.find(x => x[0] === d) || [])[1] || d;
-  const divLabel = d => `${catLabel(d.category)} ${discLabel(d.discipline)} · ${d.grade}`;
+  const divLabelBase = d => `${catLabel(d.category)} ${discLabel(d.discipline)} · ${d.grade}`;
+  const batchNo = d => d.batch || 1;
+  // Plain label used everywhere; batches past the first get a " · Batch N" suffix so they're
+  // never confused with the original in the schedule, standings, or umpire view.
+  const divLabel = d => batchNo(d) > 1 ? `${divLabelBase(d)} · Batch ${batchNo(d)}` : divLabelBase(d);
+  const batchTag = d => batchNo(d) > 1 ? ` <span class="batchtag">batch ${batchNo(d)}</span>` : "";
   const teamSize = d => d.discipline === "singles" ? 1 : 2;
   const gradeOf = pid => { const p = ctx.byId(pid); return p ? tierOf(p.rating).cls : "—"; };
   const fmtDate = s => { try { return new Date(s + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (e) { return s; } };
@@ -241,6 +246,7 @@ export function createTournaments(ctx) {
   let detailTab = "setup"; // setup | schedule | courts | standings
   let finishPrompt = null; // matchId whose "no team has reached the target yet" confirm is open
   let dateChangePrompt = null; // new start date awaiting "move all games?" confirmation
+  let batchPrompt = null; // array of duplicate draft divisions awaiting "add another batch?" confirm
   let pf = new Set(), pg = new Set(), draft = new Map(); // division batch builder: formats, grades, staged divisions
 
   const findDiv = id => { const t = findT(openId); return t && t.divisions.find(d => d.id === id); };
@@ -368,9 +374,11 @@ export function createTournaments(ctx) {
     const rows = ordered.map((d, idx) => {
       const playing = !d.ctSkip;
       return `<div class="ctrow${playing ? "" : " off"}" data-ctid="${d.id}">
-        <span class="ctlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabel(d)}</span>
-        <input type="date" class="divday ctf ctdate" data-divday="${d.id}" value="${dayOf(d)}" aria-label="Day">
-        <input type="time" class="divday ctf cttime2" data-calltime="${d.id}" value="${d.callTime || ""}" aria-label="Call time">
+        <span class="ctlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabelBase(d)}${batchTag(d)}</span>
+        <div class="ctfields">
+          <input type="date" class="divday ctf ctdate" data-divday="${d.id}" value="${dayOf(d)}" aria-label="Day">
+          <input type="time" class="divday ctf cttime2" data-calltime="${d.id}" value="${d.callTime || ""}" aria-label="Call time">
+        </div>
         <div class="ctrail">
           <label class="ctchk"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
           <span class="morder">
@@ -395,6 +403,19 @@ export function createTournaments(ctx) {
       <div class="ctlist">${rows}</div>
     </div>`;
   }
+  function batchModalHtml() {
+    if (!batchPrompt || !batchPrompt.length) return "";
+    const one = batchPrompt.length === 1;
+    const names = batchPrompt.map(d => `“${divLabelBase(d)}”`).join(", ");
+    return `<div class="pagemodal"><div class="wonpanel">
+      <div class="woneyebrow">Already added</div>
+      <div class="wontitle">${names} ${one ? "is" : "are"} already in this tournament</div>
+      <div class="wonsub">Add another batch to play on a different day? It’ll appear as a separate division tagged “batch 2”, with its own teams and date.</div>
+      <div class="wonbtns">
+        <button class="btn cta" data-addbatch="1">Add ${one ? "another batch" : "batches"}</button>
+        <button class="btn ghost" data-cancelbatch="1">Skip</button>
+      </div></div></div>`;
+  }
   function dateModalHtml() {
     if (!dateChangePrompt) return "";
     return `<div class="pagemodal"><div class="wonpanel">
@@ -407,7 +428,7 @@ export function createTournaments(ctx) {
       </div></div></div>`;
   }
   function setupTabHtml(t) {
-    let h = dateModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
+    let h = dateModalHtml() + batchModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     const today = todayISO();
     const sorted = [...t.divisions].sort((a, b) => {
@@ -741,7 +762,7 @@ export function createTournaments(ctx) {
       ${d.length ? `<div><div class="plbl">To create · ${d.length}</div>
         <div class="preview">${d.map(x => `<span class="dchip">${catLabel(x.category)} ${discLabel(x.discipline)} · ${x.grade}<button class="x" data-pdel="${x.key}" aria-label="Remove">×</button></span>`).join("")}</div>
         <button class="btn cta sm" id="pcreate" style="margin-top:10px">Create ${d.length} division${d.length > 1 ? "s" : ""}</button></div>`
-        : `<p class="tiny faint" style="margin:0">Pick formats and grades, add them to the list (stack as many batches as you like), then create them all. Duplicates are skipped.</p>`}
+        : `<p class="tiny faint" style="margin:0">Pick formats and grades, add them to the list, then create them all. Adding one that already exists offers a second batch for another day.</p>`}
     </div>`;
   }
   const gradeKey = d => ((d.grade && d.grade[0]) || "d").toLowerCase();
@@ -761,7 +782,6 @@ export function createTournaments(ctx) {
           <button class="qbtn qx" data-deldiv="${d.id}" title="Remove division">×</button>
         </div>
       </div>`;
-    if (d.callTime) h += `<p class="tiny callnote" style="margin:6px 0 0">Everyone in ${divLabel(d)} should arrive by <b>${fmtClock(Date.parse(`${day}T${d.callTime}:00`))}</b> — the playing order can change, so all players need to be here.</p>`;
     if (d.teams.length) h += `<div class="stack" style="gap:6px;margin-top:10px">` + d.teams.map((tm, i) => teamRow(d, tm, i, t)).join("") + `</div>`;
     h += teamBuilderHtml(d);
     h += matchesSectionHtml(t, d);
@@ -1032,7 +1052,7 @@ export function createTournaments(ctx) {
         return `<span class="pslot filled" style="flex:0 1 auto"><span class="pslotname">${esc(p.name)} <span class="gradetag">${gradeOf(pid)}</span></span>` +
           `<button class="pslotx" data-unbuild="${idx}">×</button></span>`;
       }
-      return `<span class="pslot empty" style="flex:0 1 auto;min-width:120px;justify-content:center">slot ${idx + 1}</span>`;
+      return `<span class="pslot empty" style="flex:0 0 auto;min-width:0;padding:4px 12px;justify-content:center">slot ${idx + 1}</span>`;
     }).join("");
     const full = build.slots.every(Boolean);
     const d2 = d;
@@ -1094,15 +1114,28 @@ export function createTournaments(ctx) {
     }));
     render();
   }
+  const sameDiv = (a, b) => a.category === b.category && a.discipline === b.discipline && a.grade === b.grade;
   function createDivisions() {
     const t = findT(openId); if (!t) return;
-    [...draft.values()].forEach(d => {
-      if (!t.divisions.some(x => x.category === d.category && x.discipline === d.discipline && x.grade === d.grade))
-        t.divisions.push({ id: uid("d"), category: d.category, discipline: d.discipline, grade: d.grade, teams: [], matches: [] });
-    });
+    const drafts = [...draft.values()];
+    const dupes = drafts.filter(d => t.divisions.some(x => sameDiv(x, d)));
+    drafts.filter(d => !dupes.includes(d)).forEach(d =>
+      t.divisions.push({ id: uid("d"), category: d.category, discipline: d.discipline, grade: d.grade, teams: [], matches: [] }));
     draft.clear(); pf.clear(); pg.clear();
-    ctx.save(); render();
+    ctx.save();
+    // any that already exist get a confirm before becoming a second (third…) batch
+    if (dupes.length) { batchPrompt = dupes.map(d => ({ category: d.category, discipline: d.discipline, grade: d.grade })); }
+    render();
   }
+  function confirmBatch() {
+    const t = findT(openId); if (!t || !batchPrompt) return;
+    batchPrompt.forEach(d => {
+      const n = t.divisions.filter(x => sameDiv(x, d)).length + 1;
+      t.divisions.push({ id: uid("d"), category: d.category, discipline: d.discipline, grade: d.grade, batch: n, teams: [], matches: [] });
+    });
+    batchPrompt = null; ctx.save(); render();
+  }
+  function cancelBatch() { batchPrompt = null; render(); }
   function pickPlayer(pid) {
     if (!build) return;
     const i = build.slots.indexOf(null);
@@ -1506,6 +1539,8 @@ export function createTournaments(ctx) {
     { const ee = q("#tf_eend"); if (ee) ee.addEventListener("change", () => setEndDate(ee.value)); }
     { const ad = q("[data-applydateall]"); if (ad) ad.addEventListener("click", applyDateToAll); }
     { const cd = q("[data-canceldate]"); if (cd) cd.addEventListener("click", cancelDatePrompt); }
+    { const ab = q("[data-addbatch]"); if (ab) ab.addEventListener("click", confirmBatch); }
+    { const cb = q("[data-cancelbatch]"); if (cb) cb.addEventListener("click", cancelBatch); }
     el.querySelectorAll("[data-court]").forEach(sel => sel.addEventListener("change", () => { const [did, mid] = sel.dataset.court.split(":"); setCourt(did, mid, sel.value); }));
     el.querySelectorAll("[data-slottime]").forEach(inp => inp.addEventListener("change", () => { const [did, mid] = inp.dataset.slottime.split(":"); setSlotTime(did, mid, inp.value); }));
     el.querySelectorAll("[data-ttab]").forEach(b => b.addEventListener("click", () => { detailTab = b.dataset.ttab; render(); }));
