@@ -1405,26 +1405,30 @@ export function createTournaments(ctx) {
     if (!list) return;
     list.querySelectorAll(".cthandle").forEach(handle => {
       handle.addEventListener("pointerdown", e => {
+        if (e.button != null && e.button !== 0) return; // primary button / touch only
         e.preventDefault();
         const row = handle.closest(".ctrow"); if (!row) return;
         row.classList.add("dragging");
-        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        list.style.userSelect = "none";
         const onMove = ev => {
+          ev.preventDefault();
+          const y = ev.clientY != null ? ev.clientY : (ev.touches && ev.touches[0] ? ev.touches[0].clientY : 0);
           const others = [...list.querySelectorAll(".ctrow:not(.dragging)")];
           let before = null;
-          for (const r of others) { const b = r.getBoundingClientRect(); if (ev.clientY < b.top + b.height / 2) { before = r; break; } }
+          for (const r of others) { const b = r.getBoundingClientRect(); if (y < b.top + b.height / 2) { before = r; break; } }
           if (before) list.insertBefore(row, before); else list.appendChild(row);
         };
         const onUp = () => {
-          handle.removeEventListener("pointermove", onMove);
-          handle.removeEventListener("pointerup", onUp);
-          handle.removeEventListener("pointercancel", onUp);
+          document.removeEventListener("pointermove", onMove);
+          document.removeEventListener("pointerup", onUp);
+          document.removeEventListener("pointercancel", onUp);
           row.classList.remove("dragging");
+          list.style.userSelect = "";
           commitCtOrder([...list.querySelectorAll(".ctrow")].map(r => r.dataset.ctid));
         };
-        handle.addEventListener("pointermove", onMove);
-        handle.addEventListener("pointerup", onUp);
-        handle.addEventListener("pointercancel", onUp);
+        document.addEventListener("pointermove", onMove, { passive: false });
+        document.addEventListener("pointerup", onUp);
+        document.addEventListener("pointercancel", onUp);
       });
     });
   }
