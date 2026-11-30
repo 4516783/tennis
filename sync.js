@@ -148,15 +148,12 @@ function mergeTournament(b, l, r) {
   return t;
 }
 function mergeMember(b, l, r) {
-  // choose by whether the synced fields changed locally; always keep local-only fields.
+  // choose by whether the synced fields (reclub included) changed locally since the base;
+  // always keep the local-only fields. Setting OR clearing a nickname therefore propagates.
   const chosen = (b && stable(syncKey(l)) !== stable(syncKey(b))) ? l : r;
-  // reclub (nickname) is local-preferred: a nickname set on this device always sticks (so it
-  // survives even before the DB column exists), and fills in from the cloud only where this
-  // device has none — so it still propagates across devices once the column is added.
-  const reclub = (l.reclub != null && l.reclub !== "") ? l.reclub : (r.reclub || null);
-  return { ...chosen, reclub, age: l.age, ageGroup: l.ageGroup, present: l.present, arr: l.arr, gamesTonight: l.gamesTonight, lastRound: l.lastRound, delta: l.delta };
+  return { ...chosen, age: l.age, ageGroup: l.ageGroup, present: l.present, arr: l.arr, gamesTonight: l.gamesTonight, lastRound: l.lastRound, delta: l.delta };
 }
-const syncKey = p => ({ name: p.name, rating: p.rating, gender: p.gender, reliability: p.reliability, games: p.games, wins: p.wins, losses: p.losses });
+const syncKey = p => ({ name: p.name, reclub: p.reclub || null, rating: p.rating, gender: p.gender, reliability: p.reliability, games: p.games, wins: p.wins, losses: p.losses });
 
 // Pull, merge against base, push merged, reseed base. Mutates S; caller persists + re-renders.
 // Returns a change flag so the caller can skip a re-render when nothing moved.
