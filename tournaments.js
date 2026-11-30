@@ -758,15 +758,9 @@ export function createTournaments(ctx) {
     let h = `<div class="card pad divcard${offDay ? " offday" : ""}" data-div="${d.id}" style="--gbar:var(--t-${gradeKey(d)})">
       ${offDay ? `<div class="offday-tag tiny">Not playing today — plays ${weekdayOf(day)}</div>` : ""}
       <div class="row spread" style="align-items:flex-start;gap:8px">
-        <div><div class="divtitle">${divLabel(d)}</div>
+        <div style="min-width:0"><div class="divtitle">${divLabelBase(d)}${batchTag(d)}</div>
           <div class="tiny muted">${d.teams.length} ${teamSize(d) === 1 ? "player" : "team"}${d.teams.length !== 1 ? "s" : ""} · ${weekdayOf(day)}${callTxt}</div></div>
-        <div class="row" style="gap:6px;align-items:center;flex:none">
-          <label class="divday-lbl tiny muted" title="Day this division plays">${weekdayOf(day).slice(0,3)}
-            <input type="date" class="divday" data-divday="${d.id}" value="${day}"></label>
-          <label class="divday-lbl tiny muted" title="Call time — when everyone in this division should arrive">Call
-            <input type="time" class="divday" data-calltime="${d.id}" value="${d.callTime || ""}"></label>
-          <button class="qbtn qx" data-deldiv="${d.id}" title="Remove division">×</button>
-        </div>
+        <button class="qbtn qx" data-deldiv="${d.id}" title="Remove division" style="flex:none">×</button>
       </div>`;
     if (d.teams.length) h += `<div class="stack" style="gap:6px;margin-top:10px">` + d.teams.map((tm, i) => teamRow(d, tm, i, t)).join("") + `</div>`;
     h += teamBuilderHtml(d);
