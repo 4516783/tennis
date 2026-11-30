@@ -367,22 +367,26 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .qdlabel{flex:1 1 100%;font-weight:700;font-size:13px;position:relative;padding-left:11px;min-width:0}
 .qdlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
 .qd{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 7px}
-/* auto call times: a checkable, re-orderable row per division with a time preview */
+/* call times: a checkable, re-orderable row per division carrying its own day & call time */
 .ctlist{display:flex;flex-direction:column;gap:6px}
-.ctrow{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--border);
-  border-radius:9px;background:var(--surface-2)}
+.ctrow{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:8px 10px;
+  border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
+.ctrow-top{display:flex;align-items:center;gap:8px}
+.ctrow-fields{display:flex;gap:8px}
+.ctf{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 7px}
 .ctrow.off{opacity:.5}
 .ctchk{display:flex;align-items:center;flex:none}
 .ctchk input{width:17px;height:17px}
 .ctlabel{flex:1 1 auto;font-weight:700;font-size:13px;position:relative;padding-left:11px;min-width:0}
 .ctlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
-.cttime{flex:none;font-family:var(--fmono);font-weight:800;font-size:14px;color:var(--accent);min-width:62px;text-align:right}
-.ctrow.off .cttime{color:var(--faint)}
 .cthandle{flex:none;cursor:grab;color:var(--faint);font-size:16px;line-height:1;padding:0 2px;
   touch-action:none;user-select:none;-webkit-user-select:none}
 .cthandle:active{cursor:grabbing}
-.ctrow.dragging{opacity:.9;box-shadow:0 8px 24px rgba(0,0,0,.35);border-color:var(--accent);
-  position:relative;z-index:5}
+.ctrow.dragging{box-shadow:0 16px 34px rgba(0,0,0,.5),0 0 0 2px var(--accent);border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 14%,var(--surface));
+  position:relative;z-index:10;pointer-events:none;transform:scale(1.03)}
+.ctrow.dragging .cthandle{cursor:grabbing;color:var(--accent)}
+.ctrow:not(.dragging){transition:transform .14s ease}
 /* full-screen confirm modal (used by the "move all games?" prompt) */
 .pagemodal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;
   background:color-mix(in srgb,var(--court-deep) 62%,transparent);backdrop-filter:blur(2px)}

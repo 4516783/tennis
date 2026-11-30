@@ -342,20 +342,6 @@ export function createTournaments(ctx) {
       </div>
     </div>`;
   }
-  function quickDatesHtml(t) {
-    const rows = [...t.divisions]
-      .sort((a, b) => (GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade)) || (a.category < b.category ? -1 : 1))
-      .map(d => `<div class="qdrow">
-        <span class="qdlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabel(d)}</span>
-        <input type="date" class="divday qd" data-divday="${d.id}" value="${dayOf(d)}">
-        <input type="time" class="divday qd" data-calltime="${d.id}" value="${d.callTime || ""}" aria-label="Call time">
-      </div>`).join("");
-    return `<div class="card pad stack">
-      <div class="eyebrow">Quick dates — set each division's day &amp; call time</div>
-      <div class="qdates">${rows}</div>
-      <p class="tiny faint" style="margin:0">Changing a date here or on a division below updates the same thing — the last change wins.</p>
-    </div>`;
-  }
   // Clock math for auto call times: "HH:MM" + minutes -> "HH:MM" (same-day, wraps at 24h).
   function addMinToClock(hhmm, add) {
     const [h, m] = String(hhmm || "09:00").split(":").map(x => parseInt(x, 10) || 0);
@@ -372,34 +358,34 @@ export function createTournaments(ctx) {
       return (GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade)) || (a.category < b.category ? -1 : 1);
     });
   }
-  // Panel: pick who's playing, order them, set start + gap, then fill each call time.
+  // One combined panel: who's playing + order (checkbox, arrows, drag) with each division's
+  // day & call time in the same row. Generate auto-fills the call times; every field stays
+  // hand-editable afterwards.
   function autoCallTimesHtml(t) {
     const start = t.ctStart || "09:00";
     const gap = Math.max(5, parseInt(t.ctGap, 10) || 90);
     const ordered = ctDivsOrdered(t);
-    const perDay = {};
     const rows = ordered.map((d, idx) => {
       const playing = !d.ctSkip;
-      let preview = "—";
-      if (playing) {
-        const day = dayOf(d), n = perDay[day] || 0;
-        preview = fmtClock(Date.parse(`${day}T${addMinToClock(start, n * gap)}:00`));
-        perDay[day] = n + 1;
-      }
       return `<div class="ctrow${playing ? "" : " off"}" data-ctid="${d.id}">
-        <span class="cthandle" title="Drag to reorder" aria-hidden="true">⠿</span>
-        <label class="ctchk"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
-        <span class="morder">
-          <button class="iconbtn" data-ctmove="${d.id}:up" title="Earlier" ${idx === 0 ? "disabled" : ""}>↑</button>
-          <button class="iconbtn" data-ctmove="${d.id}:down" title="Later" ${idx === ordered.length - 1 ? "disabled" : ""}>↓</button>
-        </span>
-        <span class="ctlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabel(d)}</span>
-        <span class="cttime num">${preview}</span>
+        <div class="ctrow-top">
+          <span class="cthandle" title="Drag to reorder" aria-hidden="true">⠿</span>
+          <label class="ctchk"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
+          <span class="morder">
+            <button class="iconbtn" data-ctmove="${d.id}:up" title="Earlier" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button class="iconbtn" data-ctmove="${d.id}:down" title="Later" ${idx === ordered.length - 1 ? "disabled" : ""}>↓</button>
+          </span>
+          <span class="ctlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabel(d)}</span>
+        </div>
+        <div class="ctrow-fields">
+          <input type="date" class="divday ctf" data-divday="${d.id}" value="${dayOf(d)}" aria-label="Day">
+          <input type="time" class="divday ctf" data-calltime="${d.id}" value="${d.callTime || ""}" aria-label="Call time">
+        </div>
       </div>`;
     }).join("");
     return `<div class="card pad stack">
-      <div class="eyebrow">Auto call times</div>
-      <p class="tiny faint" style="margin:0">Tick the divisions playing, order them, then set a start time and the gap between calls. Generate fills every call time below — you can still edit any by hand.</p>
+      <div class="eyebrow">Call times</div>
+      <p class="tiny faint" style="margin:0">Tick the divisions playing and order them, then set a start time and gap and tap Generate to fill the call times. Adjust any day or time right here — the last change wins.</p>
       <div class="ctlist">${rows}</div>
       <div class="row wrap" style="gap:12px;align-items:flex-end">
         <label class="divday-lbl tiny muted">Start time
@@ -423,7 +409,7 @@ export function createTournaments(ctx) {
       </div></div></div>`;
   }
   function setupTabHtml(t) {
-    let h = dateModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) + quickDatesHtml(t) : "");
+    let h = dateModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     const today = todayISO();
     const sorted = [...t.divisions].sort((a, b) => {
@@ -1417,12 +1403,17 @@ export function createTournaments(ctx) {
           let before = null;
           for (const r of others) { const b = r.getBoundingClientRect(); if (y < b.top + b.height / 2) { before = r; break; } }
           if (before) list.insertBefore(row, before); else list.appendChild(row);
+          // lift the row and let it track the pointer so the drag is visible
+          row.style.transform = "";
+          const rb = row.getBoundingClientRect();
+          row.style.transform = `translateY(${(y - (rb.top + rb.height / 2)).toFixed(1)}px) scale(1.03)`;
         };
         const onUp = () => {
           document.removeEventListener("pointermove", onMove);
           document.removeEventListener("pointerup", onUp);
           document.removeEventListener("pointercancel", onUp);
           row.classList.remove("dragging");
+          row.style.transform = "";
           list.style.userSelect = "";
           commitCtOrder([...list.querySelectorAll(".ctrow")].map(r => r.dataset.ctid));
         };
