@@ -368,27 +368,22 @@ export function createTournaments(ctx) {
     const rows = ordered.map((d, idx) => {
       const playing = !d.ctSkip;
       return `<div class="ctrow${playing ? "" : " off"}" data-ctid="${d.id}">
-        <div class="ctrow-top">
-          <span class="ctlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabel(d)}</span>
-          <div class="ctrail">
-            <label class="ctchk"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
-            <span class="morder">
-              <button class="iconbtn" data-ctmove="${d.id}:up" title="Earlier" ${idx === 0 ? "disabled" : ""}>↑</button>
-              <button class="iconbtn" data-ctmove="${d.id}:down" title="Later" ${idx === ordered.length - 1 ? "disabled" : ""}>↓</button>
-            </span>
-            <span class="cthandle" title="Drag to reorder" aria-hidden="true">⠿</span>
-          </div>
-        </div>
-        <div class="ctrow-fields">
-          <input type="date" class="divday ctf" data-divday="${d.id}" value="${dayOf(d)}" aria-label="Day">
-          <input type="time" class="divday ctf" data-calltime="${d.id}" value="${d.callTime || ""}" aria-label="Call time">
+        <span class="ctlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabel(d)}</span>
+        <input type="date" class="divday ctf ctdate" data-divday="${d.id}" value="${dayOf(d)}" aria-label="Day">
+        <input type="time" class="divday ctf cttime2" data-calltime="${d.id}" value="${d.callTime || ""}" aria-label="Call time">
+        <div class="ctrail">
+          <label class="ctchk"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
+          <span class="morder">
+            <button class="iconbtn" data-ctmove="${d.id}:up" title="Earlier" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button class="iconbtn" data-ctmove="${d.id}:down" title="Later" ${idx === ordered.length - 1 ? "disabled" : ""}>↓</button>
+          </span>
+          <span class="cthandle" title="Drag to reorder" aria-hidden="true">⠿</span>
         </div>
       </div>`;
     }).join("");
     return `<div class="card pad stack">
       <div class="eyebrow">Call times</div>
-      <p class="tiny faint" style="margin:0">Tick the divisions playing and order them, then set a start time and gap and tap Generate to fill the call times. Adjust any day or time right here — the last change wins.</p>
-      <div class="ctlist">${rows}</div>
+      <p class="tiny faint" style="margin:0">Set a start time and gap, then tap Generate to fill every call time. Tick the divisions playing, order them, and adjust any day or time right here — the last change wins.</p>
       <div class="ctctls">
         <label class="ctlbl">Start time
           <input type="time" id="ct_start" value="${start}"></label>
@@ -397,6 +392,7 @@ export function createTournaments(ctx) {
           <input type="number" id="ct_gapm" class="gnum" min="0" max="59" step="5" value="${gap % 60}" aria-label="Gap minutes"><span class="ctunit">min</span></span>
         <button class="btn cta ctgen" id="ct_gen">Generate call times</button>
       </div>
+      <div class="ctlist">${rows}</div>
     </div>`;
   }
   function dateModalHtml() {

@@ -367,19 +367,19 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .qdlabel{flex:1 1 100%;font-weight:700;font-size:13px;position:relative;padding-left:11px;min-width:0}
 .qdlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
 .qd{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 7px}
-/* call times: name starts the row, controls (checkbox, arrows, drag) sit at the right;
-   the day & call-time fields run full-width beneath */
+/* call times: one thin line per division — name, short day & time, then controls (drag outermost) */
 .ctlist{display:flex;flex-direction:column;gap:6px}
-.ctrow{display:flex;flex-direction:column;gap:8px;padding:8px 10px;
+.ctrow{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 10px;
   border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
-.ctrow-top{display:flex;align-items:center;gap:10px}
-.ctrail{flex:none;display:flex;align-items:center;gap:6px}
-.ctrow-fields{display:flex;gap:8px}
-.ctf{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 7px}
+.ctrail{flex:none;display:flex;align-items:center;gap:5px;margin-left:auto}
+.ctf{flex:none;font-size:13px;padding:5px 6px}
+.ctdate{width:134px}
+.cttime2{width:108px}
 .ctrow.off{opacity:.5}
 .ctchk{display:flex;align-items:center;flex:none}
 .ctchk input{width:17px;height:17px}
-.ctlabel{flex:1 1 auto;font-weight:700;font-size:13px;position:relative;padding-left:11px;min-width:0}
+.ctlabel{flex:1 1 120px;min-width:60px;font-weight:700;font-size:13px;position:relative;padding-left:11px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ctlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
 .cthandle{flex:none;cursor:grab;color:var(--faint);font-size:16px;line-height:1;padding:0 2px;
   touch-action:none;user-select:none;-webkit-user-select:none}
