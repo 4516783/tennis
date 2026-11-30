@@ -256,6 +256,7 @@ export function createTournaments(ctx) {
   let finishPrompt = null; // matchId whose "no team has reached the target yet" confirm is open
   let dateChangePrompt = null; // new start date awaiting "move all games?" confirmation
   let batchPrompt = null; // array of duplicate draft divisions awaiting "add another batch?" confirm
+  let delDivPrompt = null; // division id awaiting a "delete this division?" confirm
   let pf = new Set(), pg = new Set(), draft = new Map(); // division batch builder: formats, grades, staged divisions
 
   const findDiv = id => { const t = findT(openId); return t && t.divisions.find(d => d.id === id); };
@@ -425,6 +426,26 @@ export function createTournaments(ctx) {
         <button class="btn ghost" data-cancelbatch="1">Skip</button>
       </div></div></div>`;
   }
+  function delDivModalHtml() {
+    if (!delDivPrompt) return "";
+    const d = findDiv(delDivPrompt); if (!d) return "";
+    const nTeams = d.teams.length, nMatches = d.matches.filter(m => m.a && m.b).length;
+    const bits = [nTeams ? `${nTeams} ${teamSize(d) === 1 ? "player" : "team"}${nTeams !== 1 ? "s" : ""}` : "", nMatches ? `${nMatches} match${nMatches !== 1 ? "es" : ""}` : ""].filter(Boolean);
+    return `<div class="pagemodal"><div class="wonpanel">
+      <div class="woneyebrow" style="color:var(--warn)">Delete division</div>
+      <div class="wontitle">Delete “${divLabelBase(d)}”?</div>
+      <div class="wonsub">${bits.length ? `This removes its ${bits.join(" and ")}. ` : ""}This can’t be undone.</div>
+      <div class="wonbtns">
+        <button class="btn danger" data-confirmdeldiv="${d.id}">Delete division</button>
+        <button class="btn ghost" data-canceldeldiv="1">Cancel</button>
+      </div></div></div>`;
+  }
+  function confirmDelDiv(divId) {
+    const t = findT(openId);
+    if (t) t.divisions = t.divisions.filter(d => d.id !== divId);
+    delDivPrompt = null; ctx.save(); render();
+  }
+  function cancelDelDiv() { delDivPrompt = null; render(); }
   function dateModalHtml() {
     if (!dateChangePrompt) return "";
     return `<div class="pagemodal"><div class="wonpanel">
@@ -437,7 +458,7 @@ export function createTournaments(ctx) {
       </div></div></div>`;
   }
   function setupTabHtml(t) {
-    let h = dateModalHtml() + batchModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
+    let h = dateModalHtml() + batchModalHtml() + delDivModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     const today = todayISO();
     const sorted = [...t.divisions].sort((a, b) => {
@@ -1053,16 +1074,19 @@ export function createTournaments(ctx) {
     }).join("");
     const full = build.slots.every(Boolean);
     const d2 = d;
+    const singles = teamSize(d2) === 1;
     return `<div class="card pad" style="margin-top:10px;background:var(--surface-2)">
-      <div class="eyebrow" style="margin-bottom:6px">${teamSize(d2) === 1 ? "New player" : "New team — 2 players"}</div>
-      <div class="row wrap" style="gap:8px;margin-bottom:8px">${slots}</div>
+      <div class="eyebrow" style="margin-bottom:6px">${singles ? "Add players" : "New team — 2 players"}</div>
+      ${singles ? "" : `<div class="row wrap" style="gap:8px;margin-bottom:8px">${slots}</div>`}
       <div class="tb-field">
-        <input type="text" id="tb_search" placeholder="Search roster — ${catLabel(d.category)} ${d.grade} highlighted" autocomplete="off">
+        <input type="text" id="tb_search" value="${esc(build.q || "")}" placeholder="Search roster — ${catLabel(d.category)} ${d.grade} highlighted" autocomplete="off">
         <div id="tb_results" class="stack rosterbox" style="gap:5px"></div>
       </div>
       <div class="row" style="gap:8px;justify-content:flex-end;margin-top:8px">
-        <button class="btn ghost sm" data-cancelbuild="1">Cancel</button>
-        <button class="btn primary sm" data-addteam="${d.id}" ${full ? "" : "disabled"}>Add ${teamSize(d2) === 1 ? "player" : "team"}</button>
+        ${singles
+          ? `<button class="btn primary sm" data-cancelbuild="1">Done</button>`
+          : `<button class="btn ghost sm" data-cancelbuild="1">Cancel</button>
+             <button class="btn primary sm" data-addteam="${d.id}" ${full ? "" : "disabled"}>Add team</button>`}
       </div>
     </div>`;
   }
@@ -1145,7 +1169,15 @@ export function createTournaments(ctx) {
       if (g !== d.grade) reasons.push(`graded ${g}, not ${d.grade}`);
       const want = d.category === "mixed" ? null : (d.category === "womens" ? "f" : "m");
       if (want && p.gender && p.gender !== want) reasons.push(`listed ${p.gender === "f" ? "Women" : "Men"}, not ${catLabel(d.category)}`);
-      if (reasons.length && !confirm(`${p.name} is ${reasons.join(" and ")}. Add to ${divLabel(d)} anyway?`)) return;
+      if (reasons.length && !confirm(`${p.name} is ${reasons.join(" and ")}. Add to ${divLabelBase(d)} anyway?`)) return;
+    }
+    // Singles: every pick is its own one-player team — add it right away and keep the builder
+    // open (and focused) so you can add several in a row.
+    if (d && teamSize(d) === 1) {
+      d.teams.push({ id: uid("tm"), players: [pid] });
+      build.justOpened = true;
+      ctx.save(); render();
+      return;
     }
     build.slots[i] = pid;
     render();
@@ -1535,7 +1567,9 @@ export function createTournaments(ctx) {
     q("#pclear") && q("#pclear").addEventListener("click", () => { draft.clear(); render(); });
     el.querySelectorAll("[data-pdel]").forEach(b => b.addEventListener("click", () => { draft.delete(b.dataset.pdel); render(); }));
     q("#pcreate") && q("#pcreate").addEventListener("click", createDivisions);
-    el.querySelectorAll("[data-deldiv]").forEach(b => b.addEventListener("click", () => { const t = findT(openId); if (t) { t.divisions = t.divisions.filter(d => d.id !== b.dataset.deldiv); ctx.save(); render(); } }));
+    el.querySelectorAll("[data-deldiv]").forEach(b => b.addEventListener("click", () => { delDivPrompt = b.dataset.deldiv; render(); }));
+    { const cdd = q("[data-confirmdeldiv]"); if (cdd) cdd.addEventListener("click", () => confirmDelDiv(cdd.dataset.confirmdeldiv)); }
+    { const xdd = q("[data-canceldeldiv]"); if (xdd) xdd.addEventListener("click", cancelDelDiv); }
     el.querySelectorAll("[data-delteam]").forEach(b => b.addEventListener("click", () => { const [did, tid] = b.dataset.delteam.split(":"); const d = findDiv(did); if (d) { d.teams = d.teams.filter(tm => tm.id !== tid); ctx.save(); render(); } }));
     el.querySelectorAll("[data-buildteam]").forEach(b => b.addEventListener("click", () => { const d = findDiv(b.dataset.buildteam); if (d) { build = { divisionId: d.id, slots: new Array(teamSize(d)).fill(null), justOpened: true }; render(); } }));
     el.querySelectorAll("[data-cancelbuild]").forEach(b => b.addEventListener("click", () => { build = null; render(); }));
@@ -1594,7 +1628,7 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-movematch]").forEach(b => b.addEventListener("click", () => { const [did, mid, dir] = b.dataset.movematch.split(":"); moveMatch(did, mid, dir); }));
     const sb = q("#tb_search");
     if (sb) {
-      sb.addEventListener("input", updateBuildResults);
+      sb.addEventListener("input", () => { if (build) build.q = sb.value; updateBuildResults(); });
       const results = q("#tb_results");
       // results are (re)built by updateBuildResults after this wiring, so delegate the picks
       if (results) results.addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (b) pickPlayer(b.dataset.pick); });
