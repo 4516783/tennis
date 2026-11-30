@@ -46,7 +46,15 @@ export function createTournaments(ctx) {
   const isTennis = t => t && t.format === "tennis";
   const tGamesOf = t => Math.max(1, (t && t.tGames) || 6); // games to win the set
   const tDeucesOf = t => (t && t.tDeuces != null) ? Math.max(0, t.tDeuces) : 3; // deuces before sudden death
-  const noAd = t => t && t.tDeuces === 0; // true = no-ad (next point wins at 40–40); else win by 2
+  // Deuce mode encoded in tDeuces: unset = win by 2, 0 = no-ad (sudden death), N = up to N
+  // deuces with advantage then sudden death. (A big stored value also reads as "win by 2".)
+  const deuceVal = t => (t && t.tDeuces != null && t.tDeuces < 900) ? String(t.tDeuces) : "adv";
+  function deuceDesc(t) {
+    const v = t && t.tDeuces;
+    if (v == null || v >= 900) return "deuce played to win by 2";
+    if (v === 0) return "sudden death at 40–40 (next point wins)";
+    return `up to ${v} deuce${v > 1 ? "s" : ""} then sudden death`;
+  }
   const targetPts = t => isTennis(t) ? tGamesOf(t) : Math.max(2, (t && t.target) || 6); // games (tennis) or race points
   const isSets = t => t && t.format === "sets";
   const setsOf = t => Math.max(1, (t && t.sets) || 3); // best of N
@@ -448,10 +456,13 @@ export function createTournaments(ctx) {
           <select class="msf" id="sch_courts">${[1,2,3,4,5,6,7,8].map(n => `<option ${n === t.courts ? "selected" : ""}>${n}</option>`).join("")}</select></label>
         <label class="msfield" title="Games to win the match — first to this many">Race to
           <input type="number" class="msf" id="sch_tgames" min="1" max="12" value="${games}"></label>
-        <label class="msfield" title="At 40–40: Win by 2 plays advantage; Sudden death means the next point wins the game (no-ad)">Deuce
+        <label class="msfield" title="How 40–40 is resolved: Win by 2 plays advantage without limit; Sudden death ends it on the next point (no-ad); Max N plays up to N deuces with advantage, then sudden death">Deuce
           <select class="msf mswide" id="sch_deuce">
-            <option value="adv" ${noAd(t) ? "" : "selected"}>Win by 2</option>
-            <option value="noad" ${noAd(t) ? "selected" : ""}>Sudden death</option>
+            <option value="adv" ${deuceVal(t) === "adv" ? "selected" : ""}>Win by 2</option>
+            <option value="0" ${deuceVal(t) === "0" ? "selected" : ""}>Sudden death</option>
+            <option value="1" ${deuceVal(t) === "1" ? "selected" : ""}>Max 1 deuce</option>
+            <option value="2" ${deuceVal(t) === "2" ? "selected" : ""}>Max 2 deuces</option>
+            <option value="3" ${deuceVal(t) === "3" ? "selected" : ""}>Max 3 deuces</option>
           </select></label>
         <label class="msfield" title="Assumed length of a match, used to estimate times">Match ~mins
           <input type="number" class="msf" id="sch_slot" min="5" max="180" step="5" value="${slotMin(t)}"></label>
@@ -462,7 +473,7 @@ export function createTournaments(ctx) {
       </div>
       <label class="altcheck tiny" title="Rotate divisions so each rests between its matches">
         <input type="checkbox" id="sch_alt" ${alternate ? "checked" : ""}> Alternate divisions on the courts</label>
-      <p class="tiny faint" style="margin:0">Games are scored 15/30/40, ${noAd(t) ? "sudden death at 40–40 (next point wins)" : "deuce played to win by 2"}, in the <a href="umpire.html?t=${t.id}" target="_blank" style="color:var(--accent);font-weight:700">Umpire view</a> — first to ${games} games wins the match. ${alternate
+      <p class="tiny faint" style="margin:0">Games are scored 15/30/40, ${deuceDesc(t)}, in the <a href="umpire.html?t=${t.id}" target="_blank" style="color:var(--accent);font-weight:700">Umpire view</a> — first to ${games} games wins the match. ${alternate
         ? `Divisions take turns on the ${t.courts} court${t.courts > 1 ? "s" : ""}.`
         : `Each division plays all its matches, then the next starts.`}</p>
     </div>`;
@@ -1169,16 +1180,12 @@ export function createTournaments(ctx) {
   // any older tournament to it on open, and drop the sudden-death setting so deuce is standard.
   function ensureTennis(t) {
     if (!t) return;
-    let changed = false;
-    if (t.format !== "tennis") { t.format = "tennis"; changed = true; }
-    // normalise the old "N deuces then sudden death" setting to the new binary:
-    // keep 0 (no-ad); anything else becomes plain win-by-2.
-    if (t.tDeuces != null && t.tDeuces !== 0) { delete t.tDeuces; changed = true; }
-    if (changed) ctx.save();
+    if (t.format !== "tennis") { t.format = "tennis"; ctx.save(); }
   }
-  function setDeuceMode(mode) {
+  function setDeuceMode(val) {
     const t = findT(openId); if (!t) return;
-    if (mode === "noad") t.tDeuces = 0; else delete t.tDeuces;
+    if (val === "adv") delete t.tDeuces; // win by 2 (unlimited advantage)
+    else t.tDeuces = Math.max(0, parseInt(val, 10) || 0); // 0 = no-ad; N = N deuces then sudden death
     ctx.save(); render();
   }
   function setFormat(fmt) { const t = findT(openId); if (!t) return; t.format = (fmt === "sets" || fmt === "tennis") ? fmt : "race"; ctx.save(); render(); }
