@@ -367,11 +367,13 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .qdlabel{flex:1 1 100%;font-weight:700;font-size:13px;position:relative;padding-left:11px;min-width:0}
 .qdlabel::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:4px;border-radius:2px;background:var(--gb)}
 .qd{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 7px}
-/* call times: a checkable, re-orderable row per division carrying its own day & call time */
+/* call times: name starts the row, controls (checkbox, arrows, drag) sit at the right;
+   the day & call-time fields run full-width beneath */
 .ctlist{display:flex;flex-direction:column;gap:6px}
-.ctrow{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:8px 10px;
+.ctrow{display:flex;flex-direction:column;gap:8px;padding:8px 10px;
   border:1px solid var(--border);border-radius:9px;background:var(--surface-2)}
-.ctrow-top{display:flex;align-items:center;gap:8px}
+.ctrow-top{display:flex;align-items:center;gap:10px}
+.ctrail{flex:none;display:flex;align-items:center;gap:6px}
 .ctrow-fields{display:flex;gap:8px}
 .ctf{flex:1 1 120px;min-width:0;font-size:13px;padding:6px 7px}
 .ctrow.off{opacity:.5}
