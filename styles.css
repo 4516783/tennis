@@ -478,8 +478,6 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .courttag{flex:none;font-family:var(--fmono);font-weight:800;font-size:11px;color:var(--muted);
   background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:2px 5px}
 .schedctrl{flex:none;display:flex;align-items:center;gap:6px}
-.card.offday{opacity:.62}
-.offday-tag{color:var(--muted);font-weight:700;margin-bottom:6px}
 /* tournament detail tabs */
 .ttabs{display:flex;gap:4px;background:var(--surface-2);border:1px solid var(--border);border-radius:11px;padding:4px;overflow-x:auto}
 .ttab{flex:1;min-width:max-content;padding:8px 12px;border:none;background:none;border-radius:8px;

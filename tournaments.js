@@ -266,6 +266,7 @@ export function createTournaments(ctx) {
   let delTourStep = 0; // double confirm to delete a tournament: 0 closed · 1 first confirm · 2 final confirm
   let docTSetClose = null; // document listener that closes the settings popover on an outside click
   let pf = new Set(), pg = new Set(), draft = new Map(); // division batch builder: formats, grades, staged divisions
+  let builderOpen = true; // "Add divisions" picker expanded/collapsed
 
   const findDiv = id => { const t = findT(openId); return t && t.divisions.find(d => d.id === id); };
 
@@ -587,7 +588,7 @@ export function createTournaments(ctx) {
     // Division cards follow the same order as the Call times list above, so reordering call
     // times reorders these too; default is lowest level → highest.
     const sorted = ctDivsOrdered(t);
-    return h + `<div class="stack" style="gap:12px">` + sorted.map(d => divisionHtml(t, d, d.day && dayOf(d) !== today)).join("") + `</div>`;
+    return h + `<div class="stack" style="gap:12px">` + sorted.map(d => divisionHtml(t, d)).join("") + `</div>`;
   }
   function matchSettingsHtml(t) {
     const alternate = t.alternate !== false;
@@ -895,8 +896,7 @@ export function createTournaments(ctx) {
   }
   function divisionBuilderHtml(t) {
     const d = [...draft.values()], n = pf.size * pg.size;
-    return `<div class="card pad stack">
-      <div class="eyebrow">Add divisions</div>
+    const body = !builderOpen ? "" : `
       <div><div class="plbl">Formats</div><div class="chips fgrid">${FORMATS.map(f => `<button class="fchip ${pf.has(f.k) ? "on" : ""}" data-pf="${f.k}"><span class="fbox"></span>${f.label}</button>`).join("")}</div></div>
       <div><div class="plbl">Grades</div><div class="chips">${GRADES.slice().reverse().map(g => `<span class="tchip pick ${pg.has(g) ? "sel" : ""}" data-tier="${g[0].toLowerCase()}" data-pg="${g}">${g}</span>`).join("")}</div></div>
       <div class="row wrap" style="gap:8px">
@@ -906,15 +906,18 @@ export function createTournaments(ctx) {
       ${d.length ? `<div><div class="plbl">To create · ${d.length}</div>
         <div class="preview">${d.map(x => `<span class="dchip">${catLabel(x.category)} ${discLabel(x.discipline)} · ${x.grade}<button class="x" data-pdel="${x.key}" aria-label="Remove">×</button></span>`).join("")}</div>
         <button class="btn cta sm" id="pcreate" style="margin-top:10px">Create ${d.length} division${d.length > 1 ? "s" : ""}</button></div>`
-        : `<p class="tiny faint" style="margin:0">Pick formats and grades, add them to the list, then create them all. Adding one that already exists offers a second batch for another day.</p>`}
+        : `<p class="tiny faint" style="margin:0">Pick formats and grades, add them to the list, then create them all. Adding one that already exists offers a second batch for another day.</p>`}`;
+    return `<div class="card pad stack">
+      <div class="eyebrow">Add divisions${builderOpen || !d.length ? "" : ` · ${d.length} staged`}</div>
+      ${body}
+      <button class="btn sm ghost" id="pbtoggle" style="align-self:flex-start">${builderOpen ? "Collapse ▴" : "Expand ▾"}</button>
     </div>`;
   }
   const gradeKey = d => ((d.grade && d.grade[0]) || "d").toLowerCase();
-  function divisionHtml(t, d, offDay) {
+  function divisionHtml(t, d) {
     const day = dayOf(d);
     const callTxt = d.callTime ? ` · call ${fmtClock(Date.parse(`${day}T${d.callTime}:00`))}` : "";
-    let h = `<div class="card pad divcard${offDay ? " offday" : ""}" data-div="${d.id}" style="--gbar:var(--t-${gradeKey(d)})">
-      ${offDay ? `<div class="offday-tag tiny">Not playing today — plays ${weekdayOf(day)}</div>` : ""}
+    let h = `<div class="card pad divcard" data-div="${d.id}" style="--gbar:var(--t-${gradeKey(d)})">
       <div class="row spread" style="align-items:flex-start;gap:8px">
         <div style="min-width:0"><div class="divtitle">${divLabelBase(d)}${batchTag(d)}</div>
           <div class="tiny muted">${d.teams.length} ${teamSize(d) === 1 ? "player" : "team"}${d.teams.length !== 1 ? "s" : ""} · ${weekdayOf(day)}${callTxt}</div></div>
@@ -1762,6 +1765,7 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-pf]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.pf; pf.has(k) ? pf.delete(k) : pf.add(k); render(); }));
     el.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => { const g = b.dataset.pg; pg.has(g) ? pg.delete(g) : pg.add(g); render(); }));
     q("#pbatch") && q("#pbatch").addEventListener("click", addBatch);
+    q("#pbtoggle") && q("#pbtoggle").addEventListener("click", () => { builderOpen = !builderOpen; render(); });
     q("#pclear") && q("#pclear").addEventListener("click", () => { draft.clear(); render(); });
     el.querySelectorAll("[data-pdel]").forEach(b => b.addEventListener("click", () => { draft.delete(b.dataset.pdel); render(); }));
     q("#pcreate") && q("#pcreate").addEventListener("click", createDivisions);
