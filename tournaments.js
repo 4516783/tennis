@@ -254,6 +254,7 @@ export function createTournaments(ctx) {
   }
 
   let openId = null, newOpen = false, build = null; // build = { divisionId, slots: [playerId|null,…] }
+  let newDraft = null; // { name, type, courts, start, end } — survives a re-render so a background sync can't wipe a half-filled new-tournament form
   let docRosterClose = null; // document listener that closes the roster dropdown on an outside click
   let newPlayerPrompt = null; // { name } when the "add a new player to the roster" modal is open
   let detailTab = "setup"; // setup | schedule | courts | standings
@@ -286,24 +287,30 @@ export function createTournaments(ctx) {
     return h;
   }
   function newFormHtml() {
-    const today = new Date().toISOString().slice(0, 10);
+    const d = newDraft || (newDraft = freshDraft());
+    const esc = s => String(s == null ? "" : s).replace(/"/g, "&quot;");
     return `<div class="card pad stack">
       <div class="eyebrow">New tournament</div>
-      <label class="field">Name<input type="text" id="tf_name" placeholder="e.g. Tenneast Spring Open" autocomplete="off"></label>
+      <label class="field">Name<input type="text" id="tf_name" placeholder="e.g. Tenneast Spring Open" autocomplete="off" value="${esc(d.name)}"></label>
       <div class="row wrap" style="gap:12px">
         <label class="field">Type<select id="tf_type">
-          <option value="roundrobin">Round-robin</option><option value="elimination">Single elimination</option></select></label>
-        <label class="field">Courts<select id="tf_courts">${[1,2,3,4,5,6,7,8].map(n => `<option ${n === 2 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+          <option value="roundrobin" ${d.type === "roundrobin" ? "selected" : ""}>Round-robin</option>
+          <option value="elimination" ${d.type === "elimination" ? "selected" : ""}>Single elimination</option></select></label>
+        <label class="field">Courts<select id="tf_courts">${[1,2,3,4,5,6,7,8].map(n => `<option ${n === d.courts ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       </div>
       <div class="row wrap" style="gap:12px">
-        <label class="field">Start date<input type="date" id="tf_start" value="${today}"></label>
-        <label class="field">End date<input type="date" id="tf_end" value="${today}"></label>
+        <label class="field">Start date<input type="date" id="tf_start" value="${esc(d.start)}"></label>
+        <label class="field">End date<input type="date" id="tf_end" value="${esc(d.end)}"></label>
       </div>
       <div class="row" style="gap:8px;justify-content:flex-end">
         <button class="btn ghost" id="tf_cancel">Cancel</button>
         <button class="btn primary" id="tf_create">Create tournament</button>
       </div>
     </div>`;
+  }
+  function freshDraft() {
+    const today = new Date().toISOString().slice(0, 10);
+    return { name: "", type: "roundrobin", courts: 2, start: today, end: today };
   }
   function cardHtml(t) {
     const divs = t.divisions.length;
@@ -1176,19 +1183,20 @@ export function createTournaments(ctx) {
 
   /* ---------- actions ---------- */
   function createTournament() {
-    const el = ctx.mount;
-    const name = el.querySelector("#tf_name").value.trim();
-    if (!name) { el.querySelector("#tf_name").focus(); return; }
+    const d = newDraft || freshDraft();
+    const name = (d.name || "").trim();
+    if (!name) { const n = ctx.mount.querySelector("#tf_name"); if (n) n.focus(); return; }
+    const start = d.start || new Date().toISOString().slice(0, 10);
     const t = {
       id: uid("t"), name,
-      type: el.querySelector("#tf_type").value,
-      courts: parseInt(el.querySelector("#tf_courts").value, 10) || 2,
-      startDate: el.querySelector("#tf_start").value,
-      endDate: el.querySelector("#tf_end").value || el.querySelector("#tf_start").value,
+      type: d.type || "roundrobin",
+      courts: parseInt(d.courts, 10) || 2,
+      startDate: start,
+      endDate: d.end || start,
       format: "tennis", divisions: [], createdAt: Date.now(),
     };
     tournaments().push(t); ctx.save();
-    newOpen = false; openId = t.id; render();
+    newOpen = false; newDraft = null; openId = t.id; render();
   }
   function addBatch() {
     if (!pf.size || !pg.size) return;
@@ -1611,9 +1619,30 @@ export function createTournaments(ctx) {
   /* ---------- wiring ---------- */
   function wire() {
     const el = ctx.mount, q = s => el.querySelector(s);
-    q("#tNew") && q("#tNew").addEventListener("click", () => { newOpen = true; render(); });
-    q("#tf_cancel") && q("#tf_cancel").addEventListener("click", () => { newOpen = false; render(); });
+    q("#tNew") && q("#tNew").addEventListener("click", () => { newOpen = true; newDraft = freshDraft(); render(); });
+    q("#tf_cancel") && q("#tf_cancel").addEventListener("click", () => { newOpen = false; newDraft = null; render(); });
     q("#tf_create") && q("#tf_create").addEventListener("click", createTournament);
+    // Mirror every field into newDraft on each keystroke/change so a background live-sync
+    // re-render can't wipe a half-filled form (the mobile "name/date kept resetting" bug).
+    if (newOpen && newDraft) {
+      const bind = (id, key, fn) => { const e = q("#" + id); if (e) e.addEventListener("input", () => { newDraft[key] = fn ? fn(e.value) : e.value; }); };
+      bind("tf_name", "name");
+      bind("tf_type", "type");
+      bind("tf_courts", "courts", v => parseInt(v, 10) || 2);
+      bind("tf_end", "end");
+      const startEl = q("#tf_start");
+      startEl && startEl.addEventListener("input", () => {
+        const prev = newDraft.start;
+        newDraft.start = startEl.value;
+        // End date follows the start while the tournament is still single-day (end == old start),
+        // or when the current end is empty or now before the start. A deliberately-set multi-day
+        // end is left alone. Default: a one-day tournament, end matching start.
+        if (!newDraft.end || newDraft.end === prev || newDraft.end < newDraft.start) {
+          newDraft.end = newDraft.start;
+          const endEl = q("#tf_end"); if (endEl) endEl.value = newDraft.end; // update in place — no full re-render, keeps the mobile keyboard/focus calm
+        }
+      });
+    }
     el.querySelectorAll("[data-open]").forEach(c => c.addEventListener("click", () => { openId = c.dataset.open; ensureTennis(findT(openId)); newOpen = false; build = null; detailTab = "setup"; pf.clear(); pg.clear(); draft.clear(); render(); }));
     q("#tBack") && q("#tBack").addEventListener("click", () => { openId = null; build = null; pf.clear(); pg.clear(); draft.clear(); render(); });
     q("#tDelete") && q("#tDelete").addEventListener("click", () => {
