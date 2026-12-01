@@ -383,14 +383,15 @@ export function createTournaments(ctx) {
     let total = (((h * 60 + m + add) % 1440) + 1440) % 1440;
     return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
   }
-  // Divisions in the order call times will run: explicit ctOrder first, else grade then category.
+  // Divisions in the order call times will run: explicit ctOrder first, else by level
+  // low→high (D2 first, A1 last), then category. GRADES is high→low, so reverse the index.
   function ctDivsOrdered(t) {
     return [...t.divisions].sort((a, b) => {
       const oa = a.ctOrder, ob = b.ctOrder;
       if (oa != null && ob != null) return oa - ob;
       if (oa != null) return -1;
       if (ob != null) return 1;
-      return (GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade)) || (a.category < b.category ? -1 : 1);
+      return (GRADES.indexOf(b.grade) - GRADES.indexOf(a.grade)) || (a.category < b.category ? -1 : 1);
     });
   }
   // One combined panel: who's playing + order (checkbox, arrows, drag) with each division's
@@ -580,10 +581,9 @@ export function createTournaments(ctx) {
     let h = dateModalHtml() + batchModalHtml() + delDivModalHtml() + newPlayerModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     const today = todayISO();
-    const sorted = [...t.divisions].sort((a, b) => {
-      const da = dayOf(a), db = dayOf(b);
-      return ((da === today ? 0 : 1) - (db === today ? 0 : 1)) || (da < db ? -1 : da > db ? 1 : 0);
-    });
+    // Division cards follow the same order as the Call times list above, so reordering call
+    // times reorders these too; default is lowest level → highest.
+    const sorted = ctDivsOrdered(t);
     return h + `<div class="stack" style="gap:12px">` + sorted.map(d => divisionHtml(t, d, d.day && dayOf(d) !== today)).join("") + `</div>`;
   }
   function matchSettingsHtml(t) {
