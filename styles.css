@@ -214,6 +214,15 @@ main{max-width:860px;margin:0 auto;
 .stepper .val{width:30px;text-align:center;font-family:var(--fmono);font-weight:700;font-size:16px}
 .court-foot{padding:0 14px 14px}
 .finishbtn{flex:1;min-width:0}
+/* court-card footer: uniform button height + even spacing */
+.cfoot{display:flex;flex-direction:column;gap:8px;padding:12px 14px 14px}
+.cfoot .cfrow{display:flex;gap:8px}
+.cfoot .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;
+  padding:8px 14px;font-size:14px;border-radius:10px;line-height:1.2}
+.cfoot .btn.cta{font-weight:800}
+.cfoot .umpbtn{text-decoration:none;text-wrap:balance}
+.cfoot .cfrow .brk{flex:none}
+.cfoot .cfrow .fin{flex:1}
 .court.free{border-style:dashed;display:flex;flex-direction:column}
 .court.free .court-hd{background:var(--surface-2);color:var(--muted)}
 .court.free .court-hd .cavg{color:var(--faint)}
@@ -531,9 +540,13 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .tgname{font-weight:700;font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tgpt{flex:none;font-family:var(--fmono);font-weight:800;font-size:40px;line-height:1;color:var(--court-ink);
   min-width:1.8em;text-align:right;font-variant-numeric:tabular-nums}
-.tgvs{display:flex;align-items:center;gap:10px;margin:0 14px;color:var(--faint);font-weight:800;
+.tgvs{display:flex;align-items:center;gap:10px;margin:2px 14px;color:var(--faint);font-weight:800;
   font-size:10.5px;letter-spacing:.11em;text-transform:uppercase}
 .tgvs::before,.tgvs::after{content:"";flex:1;height:1px;background:var(--border)}
+.tgvs.switch{color:var(--accent)}
+.tgvs.switch::before,.tgvs.switch::after{background:color-mix(in srgb,var(--accent) 55%,transparent)}
+.tgvs.tb{color:var(--court-ink)}
+.tgrow .livescore{margin:0;flex:none}
 /* grade-coloured header bar on division-scoped cards */
 .divcard{position:relative}
 .divcard::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:var(--gbar,var(--border));border-radius:var(--radius) var(--radius) 0 0}

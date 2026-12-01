@@ -798,16 +798,14 @@ export function createTournaments(ctx) {
         ${sets ? `<span class="sets-badge" title="Sets won">Sets ${m.setsA || 0}–${m.setsB || 0}</span>` : ""}
         <span class="games-badge" title="${sets ? "Current set" : "Score"}">${m.scoreA == null ? 0 : m.scoreA}–${m.scoreB == null ? 0 : m.scoreB}${inTiebreak ? ` · TB ${m.tbA || 0}–${m.tbB || 0}` : ""}</span></div>
       ${setHist}
-      <div class="cstatus${switchNow ? " switch" : (inTiebreak ? " tb" : "")}">${switchNow ? "↔ Switch sides" : (inTiebreak ? `Tiebreak · first to 7 wins the ${sets ? "set" : "match"}` : "")}</div>
-      <div class="team"><div class="teamtag">Team A</div><div class="pl"><span class="nm">${teamName(d, m.a)}</span></div></div>
-      ${step("A")}
-      <div class="vs">VS</div>
-      <div class="team b"><div class="teamtag">Team B</div><div class="pl"><span class="nm">${teamName(d, m.b)}</span></div></div>
-      ${step("B")}
+      <div class="tgrow"><div class="tgid"><div class="teamtag">Team A</div><div class="tgname">${teamName(d, m.a)}</div></div>${step("A")}</div>
+      <div class="tgvs${switchNow ? " switch" : (inTiebreak ? " tb" : "")}">${switchNow ? "↔ Switch sides" : (inTiebreak ? "Tiebreak · first to 7" : "vs")}</div>
+      <div class="tgrow"><div class="tgid"><div class="teamtag">Team B</div><div class="tgname">${teamName(d, m.b)}</div></div>${step("B")}</div>
       ${breakHtml}
-      <div class="court-foot row" style="gap:8px;justify-content:center">
-        ${m.breakStart == null ? `<button class="btn ghost sm" data-startbreak="${d.id}:${m.id}">Break</button>` : ""}
-        <button class="btn cta finishbtn" data-tryfinish="${d.id}:${m.id}">Match finished ✓</button></div>
+      <div class="cfoot">
+        <div class="cfrow">
+          ${m.breakStart == null ? `<button class="btn ghost brk" data-startbreak="${d.id}:${m.id}">Break</button>` : ""}
+          <button class="btn cta fin" data-tryfinish="${d.id}:${m.id}">Match finished ✓</button></div></div>
     </div>`;
   }
   function tennisCourtCard(t, n, d, m) {
@@ -847,10 +845,11 @@ export function createTournaments(ctx) {
       <div class="tgvs">${stateTxt || "vs"}</div>
       <div class="tgrow"><div class="tgid"><div class="teamtag">Team B</div><div class="tgname">${teamName(d, m.b)}</div></div><div class="tgpt num">${sideDisp("B")}</div></div>
       <div class="score-cap">Set to ${tGamesOf(t)} games · ${tDeucesOf(t) === 0 ? "no-ad" : tDeucesOf(t) + " deuces then sudden death"}</div>
-      <a class="btn ghost finishbtn" href="umpire.html?t=${t.id}" target="_blank" style="display:block;text-align:center;text-decoration:none;text-wrap:balance;line-height:1.25;margin:0 14px 10px">Score this match in Umpire&nbsp;view&nbsp;↗</a>
-      <div class="court-foot row" style="gap:8px;justify-content:center">
-        <button class="btn ghost sm" data-startbreak="${d.id}:${m.id}">Break</button>
-        <button class="btn cta sm finishbtn" data-tryfinish="${d.id}:${m.id}">Match finished ✓</button></div>
+      <div class="cfoot">
+        <a class="btn ghost umpbtn" href="umpire.html?t=${t.id}" target="_blank">Score this match in Umpire&nbsp;view&nbsp;↗</a>
+        <div class="cfrow">
+          <button class="btn ghost brk" data-startbreak="${d.id}:${m.id}">Break</button>
+          <button class="btn cta fin" data-tryfinish="${d.id}:${m.id}">Match finished ✓</button></div></div>
     </div>`;
   }
   const wasTiebreak = m => m.tbA != null && (m.tbA || m.tbB);
