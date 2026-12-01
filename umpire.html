@@ -35,10 +35,14 @@
     .u-card.gbar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--gb)}
     .u-eyebrow{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:800}
     .u-court{font-family:var(--fdisplay);font-weight:800;font-size:18px}
-    .u-teams{margin-top:8px;font-weight:600}
-    .u-vs{color:var(--faint);font-weight:800;font-size:12px;margin:2px 0}
+    .u-teams{margin-top:8px;font-weight:600;display:flex;flex-direction:column;gap:3px}
+    .u-tm{line-height:1.25}
+    .u-vs{display:flex;align-items:center;gap:8px;color:var(--faint);font-weight:800;font-size:10.5px;
+      letter-spacing:.12em;text-transform:uppercase;margin:1px 0}
+    .u-vs::after{content:"";flex:1;height:1px;background:var(--border)}
     .u-score{margin-left:auto;font-family:var(--fmono);font-weight:800;font-size:16px}
-    .u-warm{color:var(--warn);font-size:12px;font-weight:800;letter-spacing:.03em}
+    .u-warm{font-family:var(--fbody);color:var(--warn);font-size:11px;font-weight:800;letter-spacing:.05em;
+      text-transform:uppercase;background:color-mix(in srgb,var(--warn) 15%,transparent);border-radius:999px;padding:3px 10px;white-space:nowrap}
     .u-row{display:flex;align-items:center;gap:10px}
     .u-btn{display:block;width:100%;text-align:center;background:var(--accent);color:var(--on-accent);
       border:none;border-radius:12px;font-weight:800;font-size:15px;padding:12px;margin-top:10px}

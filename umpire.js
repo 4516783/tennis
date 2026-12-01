@@ -163,7 +163,7 @@ function courtsHtml(t) {
     next.forEach(({ d, m }) => {
       h += `<div class="u-card gbar" style="--gb:var(--t-${gradeKey(d)})">
         <div class="u-sub">${esc(divLabel(d))}</div>
-        <div class="u-teams">${esc(teamName(d, m.a))} <span class="u-vs">vs</span> ${esc(teamName(d, m.b))}</div>
+        <div class="u-teams"><span class="u-tm">${esc(teamName(d, m.a))}</span><span class="u-vs">vs</span><span class="u-tm">${esc(teamName(d, m.b))}</span></div>
         <button class="u-btn2" data-final="${d.id}:${m.id}">Add finished score</button></div>`;
     });
   }
@@ -176,7 +176,7 @@ function courtCard(t, n, d, m) {
     <div class="u-row"><span class="u-court">Court ${n}</span>
       <span class="u-score">${warming ? `<span class="u-warm">● warming up</span>` : `${m.scoreA || 0}–${m.scoreB || 0}`}</span></div>
     <div class="u-sub">${esc(divLabel(d))} · ${fmt}</div>
-    <div class="u-teams">${esc(teamName(d, m.a))} <span class="u-vs">vs</span> ${esc(teamName(d, m.b))}</div>
+    <div class="u-teams"><span class="u-tm">${esc(teamName(d, m.a))}</span><span class="u-vs">vs</span><span class="u-tm">${esc(teamName(d, m.b))}</span></div>
     <button class="u-btn" data-score="${d.id}:${m.id}">${warming ? "Open / start scoring →" : "Score this match →"}</button>
     <button class="u-btn2" data-final="${d.id}:${m.id}">Add finished score</button></div>`;
 }
