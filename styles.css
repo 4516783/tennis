@@ -3,7 +3,7 @@
 :root{
   --bg:#eaeef4; --surface:#ffffff; --surface-2:#eef2f8; --surface-3:#e2e9f3;
   --border:#cdd7e4; --fg:#0c1626; --muted:#51607a; --faint:#8191aa;
-  --court:#13355f; --court-deep:#0b2140; --on-court:#eafcff;
+  --court:#13355f; --court-deep:#0b2140; --on-court:#eafcff; --court-ink:#13355f;
   --accent:#12b5a6; --on-accent:#032420;
   --good:#12a37a; --warn:#c98a10; --bad:#d8443f;
   --t-d:#667591; --t-c:#1f74d0; --t-b:#c6860f; --t-a:#6c5cff;
@@ -19,7 +19,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#060e1b; --surface:#0f1d33; --surface-2:#16294a; --surface-3:#1d3357;
   --border:#243a63; --fg:#e7f1ff; --muted:#8fa2c2; --faint:#64789c;
-  --court:#123a66; --court-deep:#0a2342; --on-court:#eafcff;
+  --court:#123a66; --court-deep:#0a2342; --on-court:#eafcff; --court-ink:#56a8ff;
   --accent:#2bd4c4; --on-accent:#032420;
   --good:#28c296; --warn:#f5c542; --bad:#f56a64;
   --t-d:#8597b8; --t-c:#56a8ff; --t-b:#f5c542; --t-a:#8c86ff;
@@ -29,7 +29,7 @@
 :root[data-theme="dark"]{
   --bg:#060e1b; --surface:#0f1d33; --surface-2:#16294a; --surface-3:#1d3357;
   --border:#243a63; --fg:#e7f1ff; --muted:#8fa2c2; --faint:#64789c;
-  --court:#123a66; --court-deep:#0a2342; --on-court:#eafcff;
+  --court:#123a66; --court-deep:#0a2342; --on-court:#eafcff; --court-ink:#56a8ff;
   --accent:#2bd4c4; --on-accent:#032420;
   --good:#28c296; --warn:#f5c542; --bad:#f56a64;
   --t-d:#8597b8; --t-c:#56a8ff; --t-b:#f5c542; --t-a:#8c86ff;
@@ -197,7 +197,7 @@ main{max-width:860px;margin:0 auto;
 .court-hd .cavg{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--fmono);font-size:12px;color:#9fc0e6}
 .team{padding:12px 14px}
 .team.b{border-top:1px dashed var(--border)}
-.teamtag{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--court);margin-bottom:2px}
+.teamtag{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--court-ink);margin-bottom:2px}
 .pl{display:flex;align-items:center;gap:8px;padding:3px 0}
 .pl .nm{font-weight:600;font-size:14px}
 .pl .lv{margin-left:auto;font-family:var(--fmono);font-size:12.5px;color:var(--muted)}
@@ -523,7 +523,17 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   background:color-mix(in srgb,var(--court) 12%,transparent);border-radius:8px;padding:4px;margin:2px 0}
 .switchnote.hide{display:none}
 .tpoint{text-align:center;font-family:var(--fmono);font-weight:800;font-size:40px;line-height:1;
-  color:var(--court);margin:2px 0 6px}
+  color:var(--court-ink);margin:2px 0 6px}
+/* tennis court card: team name on the left, running point on the right, aligned on one row */
+.tgrow{display:flex;align-items:center;gap:14px;padding:13px 14px}
+.tgid{flex:1;min-width:0}
+.tgid .teamtag{margin-bottom:1px}
+.tgname{font-weight:700;font-size:16px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tgpt{flex:none;font-family:var(--fmono);font-weight:800;font-size:40px;line-height:1;color:var(--court-ink);
+  min-width:1.8em;text-align:right;font-variant-numeric:tabular-nums}
+.tgvs{display:flex;align-items:center;gap:10px;margin:0 14px;color:var(--faint);font-weight:800;
+  font-size:10.5px;letter-spacing:.11em;text-transform:uppercase}
+.tgvs::before,.tgvs::after{content:"";flex:1;height:1px;background:var(--border)}
 /* grade-coloured header bar on division-scoped cards */
 .divcard{position:relative}
 .divcard::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;background:var(--gbar,var(--border));border-radius:var(--radius) var(--radius) 0 0}

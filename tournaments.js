@@ -843,11 +843,9 @@ export function createTournaments(ctx) {
       <div class="court-hd"><span class="cn">Court ${n}</span><span class="cavg">${divLabel(d)} · Tennis</span>
         <span class="matchclock" data-elapsed="${m.startedAt}" title="Time on court">${fmtDur(Date.now() - m.startedAt)}</span>
         <span class="games-badge" title="Games">${m.scoreA || 0}–${m.scoreB || 0}</span></div>
-      <div class="team"><div class="teamtag">Team A</div><div class="pl"><span class="nm">${teamName(d, m.a)}</span></div></div>
-      <div class="tpoint num">${sideDisp("A")}</div>
-      <div class="vs">${stateTxt || "VS"}</div>
-      <div class="team b"><div class="teamtag">Team B</div><div class="pl"><span class="nm">${teamName(d, m.b)}</span></div></div>
-      <div class="tpoint num">${sideDisp("B")}</div>
+      <div class="tgrow"><div class="tgid"><div class="teamtag">Team A</div><div class="tgname">${teamName(d, m.a)}</div></div><div class="tgpt num">${sideDisp("A")}</div></div>
+      <div class="tgvs">${stateTxt || "vs"}</div>
+      <div class="tgrow"><div class="tgid"><div class="teamtag">Team B</div><div class="tgname">${teamName(d, m.b)}</div></div><div class="tgpt num">${sideDisp("B")}</div></div>
       <div class="score-cap">Set to ${tGamesOf(t)} games · ${tDeucesOf(t) === 0 ? "no-ad" : tDeucesOf(t) + " deuces then sudden death"}</div>
       <a class="btn ghost finishbtn" href="umpire.html?t=${t.id}" target="_blank" style="display:block;text-align:center;text-decoration:none;text-wrap:balance;line-height:1.25;margin:0 14px 10px">Score this match in Umpire&nbsp;view&nbsp;↗</a>
       <div class="court-foot row" style="gap:8px;justify-content:center">
