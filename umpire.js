@@ -16,6 +16,7 @@ let userPickedTid = false;    // true once the umpire chooses a tournament from 
 const lockedTid = new URLSearchParams(location.search).get("t");
 let scoring = null;           // { did, mid } being scored
 let wonShown = false;         // win overlay is up
+let finalEntry = null;        // { did, mid } when the "record final score" dialog is open (no live scoring)
 let syncing = false, pollTimer = null, lastSync = 0, pushTimer = null;
 
 const appEl = () => document.getElementById("app");
@@ -66,6 +67,12 @@ function resolve() {
   const t = curT(); if (!t || !scoring) return null;
   for (const d of t.divisions) { const m = d.matches.find(x => x.id === scoring.mid); if (m) return { t, d, m }; }
   return null;
+}
+function resolveFinal() {
+  const t = curT(); if (!t || !finalEntry) return null;
+  const d = (t.divisions || []).find(x => x.id === finalEntry.did); if (!d) return null;
+  const m = (d.matches || []).find(x => x.id === finalEntry.mid); if (!m) return null;
+  return { t, d, m };
 }
 function teamName(d, teamId) {
   const tm = (d.teams || []).find(x => x.id === teamId);
@@ -136,6 +143,7 @@ function render() {
   h += `</main>`;
   appEl().innerHTML = h;
   if (view === "score" && scoring) appEl().insertAdjacentHTML("beforeend", scorerHtml());
+  if (finalEntry) appEl().insertAdjacentHTML("beforeend", finalEntryHtml());
   wire();
 }
 
@@ -155,7 +163,8 @@ function courtsHtml(t) {
     next.forEach(({ d, m }) => {
       h += `<div class="u-card gbar" style="--gb:var(--t-${gradeKey(d)})">
         <div class="u-sub">${esc(divLabel(d))}</div>
-        <div class="u-teams">${esc(teamName(d, m.a))} <span class="u-vs">vs</span> ${esc(teamName(d, m.b))}</div></div>`;
+        <div class="u-teams">${esc(teamName(d, m.a))} <span class="u-vs">vs</span> ${esc(teamName(d, m.b))}</div>
+        <button class="u-btn2" data-final="${d.id}:${m.id}">Add finished score</button></div>`;
     });
   }
   return h;
@@ -168,7 +177,8 @@ function courtCard(t, n, d, m) {
       <span class="u-score">${warming ? `<span class="u-warm">● warming up</span>` : `${m.scoreA || 0}–${m.scoreB || 0}`}</span></div>
     <div class="u-sub">${esc(divLabel(d))} · ${fmt}</div>
     <div class="u-teams">${esc(teamName(d, m.a))} <span class="u-vs">vs</span> ${esc(teamName(d, m.b))}</div>
-    <button class="u-btn" data-score="${d.id}:${m.id}">${warming ? "Open / start scoring →" : "Score this match →"}</button></div>`;
+    <button class="u-btn" data-score="${d.id}:${m.id}">${warming ? "Open / start scoring →" : "Score this match →"}</button>
+    <button class="u-btn2" data-final="${d.id}:${m.id}">Add finished score</button></div>`;
 }
 function scoreHtml(t) {
   const live = liveMatches(t);
@@ -228,6 +238,46 @@ function scorerHtml() {
   }
   h += `</div>`;
   return h;
+}
+
+// Record a match's final game score directly, for when it was played without live point scoring.
+function finalEntryHtml() {
+  const r = resolveFinal(); if (!r) return "";
+  const { t, d, m } = r;
+  const aName = esc(teamName(d, m.a)), bName = esc(teamName(d, m.b));
+  const games = Math.max(1, t.tGames || t.target || 6);
+  return `<div class="won-ov"><div class="p">
+    <div class="t">Record final score</div>
+    <div class="s">${esc(divLabel(d))} · games won (first to ${games})</div>
+    <div class="fin-grid">
+      <div class="fin-col"><div class="lbl">${aName}</div>
+        <input type="number" id="fin_a" inputmode="numeric" min="0" max="99" value="${m.scoreA || 0}" aria-label="${aName} games"></div>
+      <div class="fin-col"><div class="lbl">${bName}</div>
+        <input type="number" id="fin_b" inputmode="numeric" min="0" max="99" value="${m.scoreB || 0}" aria-label="${bName} games"></div>
+    </div>
+    <div class="fin-err" id="fin_err">&nbsp;</div>
+    <div class="row">
+      <button class="go" data-finalsave="1">Save result</button>
+      <button class="ghost" data-finalcancel="1">Cancel</button>
+    </div></div></div>`;
+}
+function saveFinal() {
+  const r = resolveFinal(); if (!r) return;
+  const { t, d, m } = r;
+  const err = document.getElementById("fin_err");
+  const ia = document.getElementById("fin_a"), ib = document.getElementById("fin_b");
+  const a = parseInt(ia && ia.value, 10), b = parseInt(ib && ib.value, 10);
+  if (isNaN(a) || isNaN(b) || a < 0 || b < 0) { if (err) err.textContent = "Enter both scores."; return; }
+  if (a === b) { if (err) err.textContent = "A finished match needs a winner — the scores can’t be equal."; return; }
+  m.scoreA = a; m.scoreB = b;
+  if (m.startedAt == null) m.startedAt = Date.now();
+  m.endedAt = Date.now(); m.done = true;
+  m.warmupStart = null; m.breakStart = null;
+  m.tInTb = false; m.tpA = 0; m.tpB = 0; m.tbA = 0; m.tbB = 0; // clear any live point state
+  if (t.type === "elimination") m.winner = a > b ? m.a : m.b;
+  finalEntry = null; scoring = null; wonShown = false; view = "courts";
+  commit();
+  render();
 }
 
 /* ---------- scoring actions ---------- */
@@ -302,6 +352,9 @@ function wire() {
   { const ut = q("#u-tourn"); if (ut) ut.addEventListener("change", () => { tid = ut.value; userPickedTid = true; scoring = null; render(); }); }
   el.querySelectorAll("[data-v]").forEach(b => b.addEventListener("click", () => { view = b.dataset.v; if (view !== "score") scoring = null; render(); }));
   el.querySelectorAll("[data-score]").forEach(b => b.addEventListener("click", () => { const [did, mid] = b.dataset.score.split(":"); scoring = { did, mid }; wonShown = false; view = "score"; const rr = resolve(); if (rr && rr.m.done) wonShown = true; render(); }));
+  el.querySelectorAll("[data-final]").forEach(b => b.addEventListener("click", () => { const [did, mid] = b.dataset.final.split(":"); finalEntry = { did, mid }; render(); }));
+  { const fs = q("[data-finalsave]"); if (fs) fs.addEventListener("click", saveFinal); }
+  { const fc = q("[data-finalcancel]"); if (fc) fc.addEventListener("click", () => { finalEntry = null; render(); }); }
   el.querySelectorAll("[data-pt]").forEach(h => h.addEventListener("click", () => addPoint(h.dataset.pt)));
   const b1 = q("[data-back]"); if (b1) b1.addEventListener("click", () => { scoring = null; view = "courts"; render(); });
   const u1 = q("[data-undo]"); if (u1) u1.addEventListener("click", e => { e.stopPropagation(); undo(); });
@@ -314,7 +367,7 @@ function wire() {
 function startPolling() {
   clearInterval(pollTimer);
   pollTimer = setInterval(async () => {
-    if (document.hidden || (view === "score" && scoring)) return; // never pull-merge mid-scoring
+    if (document.hidden || (view === "score" && scoring) || finalEntry) return; // never pull-merge mid-scoring or while recording a final score
     const ok = await doSync();
     if (ok) render();
   }, 6000);
