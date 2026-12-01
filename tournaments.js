@@ -262,6 +262,9 @@ export function createTournaments(ctx) {
   let dateChangePrompt = null; // new start date awaiting "move all games?" confirmation
   let batchPrompt = null; // array of duplicate draft divisions awaiting "add another batch?" confirm
   let delDivPrompt = null; // division id awaiting a "delete this division?" confirm
+  let tSettingsOpen = false; // tournament settings popover (holds the Delete action) is open
+  let delTourStep = 0; // double confirm to delete a tournament: 0 closed · 1 first confirm · 2 final confirm
+  let docTSetClose = null; // document listener that closes the settings popover on an outside click
   let pf = new Set(), pg = new Set(), draft = new Map(); // division batch builder: formats, grades, staged divisions
 
   const findDiv = id => { const t = findT(openId); return t && t.divisions.find(d => d.id === id); };
@@ -338,9 +341,14 @@ export function createTournaments(ctx) {
           <h2 style="font-size:22px">${esc(t.name)}</h2></div>
         <div class="row" style="gap:8px;align-items:center">
           <a class="btn ghost sm" href="umpire.html?t=${t.id}" target="_blank" style="text-decoration:none" title="Open the umpire scoring view (share this link with umpires)">Umpire view ↗</a>
-          <button class="btn ghost sm" id="tDelete" style="color:var(--bad)">Delete</button>
+          <div class="tsetwrap">
+            <button class="btn ghost sm tseticon" id="tSettings" title="Tournament settings" aria-label="Tournament settings" aria-expanded="${tSettingsOpen}">⚙</button>
+            ${tSettingsOpen ? `<div class="tsetmenu" role="menu">
+              <button class="tsetitem danger" id="tDelete" role="menuitem">Delete tournament</button>
+            </div>` : ""}
+          </div>
         </div>
-      </div>`;
+      </div>${delTourModalHtml(t)}`;
     const live = t.divisions.reduce((n, d) => n + d.matches.filter(m => m.startedAt != null && m.endedAt == null && m.a && m.b).length, 0);
     const TABS = [
       ["setup", "Setup"],
@@ -419,7 +427,7 @@ export function createTournaments(ctx) {
         <span class="ctlbl">Gap
           <input type="number" id="ct_gaph" class="gnum" min="0" max="8" value="${Math.floor(gap / 60)}" aria-label="Gap hours"><span class="ctunit">hr</span>
           <input type="number" id="ct_gapm" class="gnum" min="0" max="59" step="5" value="${gap % 60}" aria-label="Gap minutes"><span class="ctunit">min</span></span>
-        <button class="btn cta ctgen" id="ct_gen">Generate call times</button>
+        <button class="btn primary ctgen" id="ct_gen">Generate call times</button>
       </div>
       <div class="ctlist">${rows}</div>
     </div>`;
@@ -457,6 +465,41 @@ export function createTournaments(ctx) {
     delDivPrompt = null; ctx.save(); render();
   }
   function cancelDelDiv() { delDivPrompt = null; render(); }
+  // Two-step ("double") confirmation before a tournament is deleted — it takes all its
+  // divisions, teams and scores with it, so one tap can't do it.
+  function delTourModalHtml(t) {
+    if (!delTourStep || !t) return "";
+    const nDivs = (t.divisions || []).length;
+    const nTeams = (t.divisions || []).reduce((n, d) => n + (d.teams || []).length, 0);
+    const bits = [nDivs ? `${nDivs} division${nDivs !== 1 ? "s" : ""}` : "", nTeams ? `${nTeams} team${nTeams !== 1 ? "s" : ""}` : ""].filter(Boolean);
+    if (delTourStep === 1) {
+      return `<div class="pagemodal"><div class="wonpanel">
+        <div class="woneyebrow" style="color:var(--warn)">Delete tournament</div>
+        <div class="wontitle">Delete “${esc(t.name)}”?</div>
+        <div class="wonsub">${bits.length ? `This removes its ${bits.join(" and ")}, with every match and score. ` : ""}This can’t be undone.</div>
+        <div class="wonbtns">
+          <button class="btn danger" id="tDelStep2">Delete tournament</button>
+          <button class="btn ghost" id="tDelCancel">Cancel</button>
+        </div></div></div>`;
+    }
+    return `<div class="pagemodal"><div class="wonpanel">
+      <div class="woneyebrow" style="color:var(--bad)">Final check</div>
+      <div class="wontitle">Permanently delete “${esc(t.name)}”?</div>
+      <div class="wonsub">This is the last step. Everything in this tournament is erased on every device and <strong>cannot be recovered</strong>.</div>
+      <div class="wonbtns">
+        <button class="btn danger" id="tDelConfirm">Yes, delete it forever</button>
+        <button class="btn ghost" id="tDelCancel">Keep it</button>
+      </div></div></div>`;
+  }
+  function deleteTournament() {
+    const t = findT(openId); if (!t) return;
+    const id = t.id;
+    const S = ctx.state;
+    S.tournaments = (S.tournaments || []).filter(x => x.id !== id);
+    S.deletedTournaments = [...new Set([...(S.deletedTournaments || []), id])]; // tombstone so sync drops it on the cloud + other devices
+    delTourStep = 0; tSettingsOpen = false; openId = null; detailTab = "setup";
+    ctx.save(); render();
+  }
   function newPlayerModalHtml() {
     if (!newPlayerPrompt || !build) return "";
     const d = findDiv(build.divisionId); if (!d) return "";
@@ -1532,37 +1575,75 @@ export function createTournaments(ctx) {
   function enableCtDnd() {
     const list = ctx.mount.querySelector(".ctlist");
     if (!list) return;
+
+    // Shared drag: reorder rows as the pointer moves; commit the new order on release.
+    const beginDrag = (row, startY) => {
+      row.classList.add("dragging");
+      list.style.userSelect = "none";
+      const onMove = ev => {
+        ev.preventDefault();
+        const y = ev.clientY != null ? ev.clientY : (ev.touches && ev.touches[0] ? ev.touches[0].clientY : 0);
+        const others = [...list.querySelectorAll(".ctrow:not(.dragging)")];
+        let before = null;
+        for (const r of others) { const b = r.getBoundingClientRect(); if (y < b.top + b.height / 2) { before = r; break; } }
+        if (before) list.insertBefore(row, before); else list.appendChild(row);
+        // lift the row and let it track the pointer so the drag is visible
+        row.style.transform = "";
+        const rb = row.getBoundingClientRect();
+        row.style.transform = `translateY(${(y - (rb.top + rb.height / 2)).toFixed(1)}px) scale(1.03)`;
+      };
+      const onUp = () => {
+        document.removeEventListener("pointermove", onMove);
+        document.removeEventListener("pointerup", onUp);
+        document.removeEventListener("pointercancel", onUp);
+        row.classList.remove("dragging");
+        row.style.transform = "";
+        list.style.userSelect = "";
+        commitCtOrder([...list.querySelectorAll(".ctrow")].map(r => r.dataset.ctid));
+      };
+      document.addEventListener("pointermove", onMove, { passive: false });
+      document.addEventListener("pointerup", onUp);
+      document.addEventListener("pointercancel", onUp);
+    };
+
+    // The ⠿ handle starts the drag immediately (mouse or touch).
     list.querySelectorAll(".cthandle").forEach(handle => {
       handle.addEventListener("pointerdown", e => {
         if (e.button != null && e.button !== 0) return; // primary button / touch only
         e.preventDefault();
         const row = handle.closest(".ctrow"); if (!row) return;
-        row.classList.add("dragging");
-        list.style.userSelect = "none";
-        const onMove = ev => {
-          ev.preventDefault();
-          const y = ev.clientY != null ? ev.clientY : (ev.touches && ev.touches[0] ? ev.touches[0].clientY : 0);
-          const others = [...list.querySelectorAll(".ctrow:not(.dragging)")];
-          let before = null;
-          for (const r of others) { const b = r.getBoundingClientRect(); if (y < b.top + b.height / 2) { before = r; break; } }
-          if (before) list.insertBefore(row, before); else list.appendChild(row);
-          // lift the row and let it track the pointer so the drag is visible
-          row.style.transform = "";
-          const rb = row.getBoundingClientRect();
-          row.style.transform = `translateY(${(y - (rb.top + rb.height / 2)).toFixed(1)}px) scale(1.03)`;
-        };
-        const onUp = () => {
+        beginDrag(row, e.clientY);
+      });
+    });
+
+    // Touch: press-and-hold anywhere on the card (except its controls) for ~350ms to pick it up.
+    // Moving before the hold completes means the user is scrolling, so the drag never starts.
+    const HOLD_MS = 350, SLOP = 9;
+    list.querySelectorAll(".ctrow").forEach(row => {
+      row.addEventListener("pointerdown", e => {
+        if (e.pointerType === "mouse") return;                              // mouse uses the handle
+        if (e.target.closest("input, button, label, select, .cthandle")) return; // let the controls work
+        const sx = e.clientX, sy = e.clientY;
+        let timer = null;
+        row.classList.add("ctpending");
+        // Watch movement and release at the document level so a scroll anywhere cancels the hold
+        // (pointer events can retarget mid-gesture, so a row-only listener isn't enough).
+        const stop = () => {
+          if (timer) { clearTimeout(timer); timer = null; }
+          row.classList.remove("ctpending");
           document.removeEventListener("pointermove", onMove);
-          document.removeEventListener("pointerup", onUp);
-          document.removeEventListener("pointercancel", onUp);
-          row.classList.remove("dragging");
-          row.style.transform = "";
-          list.style.userSelect = "";
-          commitCtOrder([...list.querySelectorAll(".ctrow")].map(r => r.dataset.ctid));
+          document.removeEventListener("pointerup", stop);
+          document.removeEventListener("pointercancel", stop);
         };
-        document.addEventListener("pointermove", onMove, { passive: false });
-        document.addEventListener("pointerup", onUp);
-        document.addEventListener("pointercancel", onUp);
+        const onMove = ev => { if (Math.abs(ev.clientX - sx) > SLOP || Math.abs(ev.clientY - sy) > SLOP) stop(); };
+        document.addEventListener("pointermove", onMove, { passive: true });
+        document.addEventListener("pointerup", stop);
+        document.addEventListener("pointercancel", stop);
+        timer = setTimeout(() => {
+          timer = null; stop();                                   // detach the pending watchers; beginDrag adds its own
+          try { navigator.vibrate && navigator.vibrate(15); } catch (_) {} // small haptic cue where supported
+          beginDrag(row, sy);
+        }, HOLD_MS);
       });
     });
   }
@@ -1645,13 +1726,17 @@ export function createTournaments(ctx) {
     }
     el.querySelectorAll("[data-open]").forEach(c => c.addEventListener("click", () => { openId = c.dataset.open; ensureTennis(findT(openId)); newOpen = false; build = null; detailTab = "setup"; pf.clear(); pg.clear(); draft.clear(); render(); }));
     q("#tBack") && q("#tBack").addEventListener("click", () => { openId = null; build = null; pf.clear(); pg.clear(); draft.clear(); render(); });
-    q("#tDelete") && q("#tDelete").addEventListener("click", () => {
-      if (confirm("Delete this tournament? This can't be undone.")) {
-        ctx.state.deletedTournaments = [...(ctx.state.deletedTournaments || []), openId]; // tombstone so sync removes it from the cloud too
-        ctx.state.tournaments = tournaments().filter(t => t.id !== openId);
-        openId = null; build = null; ctx.save(); render();
-      }
-    });
+    q("#tSettings") && q("#tSettings").addEventListener("click", e => { e.stopPropagation(); tSettingsOpen = !tSettingsOpen; render(); });
+    q("#tDelete") && q("#tDelete").addEventListener("click", () => { tSettingsOpen = false; delTourStep = 1; render(); });
+    q("#tDelStep2") && q("#tDelStep2").addEventListener("click", () => { delTourStep = 2; render(); });
+    q("#tDelConfirm") && q("#tDelConfirm").addEventListener("click", deleteTournament);
+    q("#tDelCancel") && q("#tDelCancel").addEventListener("click", () => { delTourStep = 0; render(); });
+    // close the settings popover on an outside click
+    if (docTSetClose) { document.removeEventListener("mousedown", docTSetClose); docTSetClose = null; }
+    if (tSettingsOpen) {
+      docTSetClose = ev => { if (!ev.target.closest(".tsetwrap")) { tSettingsOpen = false; render(); } };
+      document.addEventListener("mousedown", docTSetClose);
+    }
     el.querySelectorAll("[data-pf]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.pf; pf.has(k) ? pf.delete(k) : pf.add(k); render(); }));
     el.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => { const g = b.dataset.pg; pg.has(g) ? pg.delete(g) : pg.add(g); render(); }));
     q("#pbatch") && q("#pbatch").addEventListener("click", addBatch);

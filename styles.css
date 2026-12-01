@@ -426,7 +426,20 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .ctctls #ct_start{width:132px}
 .ctctls .gnum{width:56px;text-align:center;padding:0 6px}
 .ctunit{font-size:12px;font-weight:700;color:var(--faint)}
-.ctgen{height:40px;padding:0 18px;margin-left:auto}
+.ctgen{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;margin-left:auto;font-weight:700;font-size:14px;line-height:1;white-space:nowrap}
+/* long-press feedback on a call-time row (press and hold to pick it up) */
+.ctrow.ctpending{background:color-mix(in srgb,var(--accent) 10%,var(--surface));transition:background .12s ease}
+/* tournament settings popover (holds Delete) */
+.tsetwrap{position:relative;display:inline-flex}
+.tseticon{font-size:15px;line-height:1;padding:7px 10px}
+.tsetmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:168px;
+  background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column;gap:2px}
+.tsetitem{text-align:left;background:none;border:0;border-radius:8px;padding:9px 11px;
+  font-size:14px;font-weight:600;color:var(--fg);cursor:pointer}
+.tsetitem:hover{background:var(--surface-2)}
+.tsetitem.danger{color:var(--bad)}
+.tsetitem.danger:hover{background:color-mix(in srgb,var(--bad) 12%,var(--surface))}
 /* full-screen confirm modal (used by the "move all games?" prompt) */
 .pagemodal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;
   background:color-mix(in srgb,var(--court-deep) 62%,transparent);backdrop-filter:blur(2px)}
