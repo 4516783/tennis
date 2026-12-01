@@ -266,7 +266,6 @@ export function createTournaments(ctx) {
   let delTourStep = 0; // double confirm to delete a tournament: 0 closed · 1 first confirm · 2 final confirm
   let docTSetClose = null; // document listener that closes the settings popover on an outside click
   let pf = new Set(), pg = new Set(), draft = new Map(); // division batch builder: formats, grades, staged divisions
-  let builderOpen = true; // "Add divisions" picker expanded/collapsed
 
   const findDiv = id => { const t = findT(openId); return t && t.divisions.find(d => d.id === id); };
 
@@ -407,6 +406,11 @@ export function createTournaments(ctx) {
   const ctCollapseKey = tid => "cs_ctcollapse_" + tid;
   const ctIsCollapsed = tid => { try { return localStorage.getItem(ctCollapseKey(tid)) === "1"; } catch (_) { return false; } };
   const ctSetCollapsed = (tid, v) => { try { v ? localStorage.setItem(ctCollapseKey(tid), "1") : localStorage.removeItem(ctCollapseKey(tid)); } catch (_) {} };
+  // Add-divisions picker collapse: same per-tournament, defaults-expanded convenience as Play times,
+  // so a freshly created tournament always opens with every section expanded.
+  const adCollapseKey = tid => "cs_adcollapse_" + tid;
+  const adIsCollapsed = tid => { try { return localStorage.getItem(adCollapseKey(tid)) === "1"; } catch (_) { return false; } };
+  const adSetCollapsed = (tid, v) => { try { v ? localStorage.setItem(adCollapseKey(tid), "1") : localStorage.removeItem(adCollapseKey(tid)); } catch (_) {} };
   const fmtHM = s => { const p = String(s || "").split(":"); const h = +p[0], m = +p[1]; if (isNaN(h)) return s || ""; const ap = h < 12 ? "AM" : "PM"; return `${((h + 11) % 12) + 1}:${String(isNaN(m) ? 0 : m).padStart(2, "0")} ${ap}`; };
   function autoCallTimesHtml(t) {
     const start = t.ctStart || "09:00";
@@ -896,7 +900,17 @@ export function createTournaments(ctx) {
   }
   function divisionBuilderHtml(t) {
     const d = [...draft.values()], n = pf.size * pg.size;
-    const body = !builderOpen ? "" : `
+    if (adIsCollapsed(t.id)) {
+      return `<div class="card pad">
+        <div class="row spread" style="align-items:center;gap:12px">
+          <div><div class="eyebrow">Add divisions</div>
+            ${d.length ? `<span class="tiny faint">${d.length} staged to create</span>` : ""}</div>
+          <button class="btn ghost sm ctcollapse" id="pbtoggle" aria-expanded="false">Expand ▾</button>
+        </div>
+      </div>`;
+    }
+    return `<div class="card pad stack">
+      <div class="eyebrow">Add divisions</div>
       <div><div class="plbl">Formats</div><div class="chips fgrid">${FORMATS.map(f => `<button class="fchip ${pf.has(f.k) ? "on" : ""}" data-pf="${f.k}"><span class="fbox"></span>${f.label}</button>`).join("")}</div></div>
       <div><div class="plbl">Grades</div><div class="chips">${GRADES.slice().reverse().map(g => `<span class="tchip pick ${pg.has(g) ? "sel" : ""}" data-tier="${g[0].toLowerCase()}" data-pg="${g}">${g}</span>`).join("")}</div></div>
       <div class="row wrap" style="gap:8px">
@@ -906,11 +920,8 @@ export function createTournaments(ctx) {
       ${d.length ? `<div><div class="plbl">To create · ${d.length}</div>
         <div class="preview">${d.map(x => `<span class="dchip">${catLabel(x.category)} ${discLabel(x.discipline)} · ${x.grade}<button class="x" data-pdel="${x.key}" aria-label="Remove">×</button></span>`).join("")}</div>
         <button class="btn cta sm" id="pcreate" style="margin-top:10px">Create ${d.length} division${d.length > 1 ? "s" : ""}</button></div>`
-        : `<p class="tiny faint" style="margin:0">Pick formats and grades, add them to the list, then create them all. Adding one that already exists offers a second batch for another day.</p>`}`;
-    return `<div class="card pad stack">
-      <div class="eyebrow">Add divisions${builderOpen || !d.length ? "" : ` · ${d.length} staged`}</div>
-      ${body}
-      <button class="btn sm ghost" id="pbtoggle" style="align-self:flex-start">${builderOpen ? "Collapse ▴" : "Expand ▾"}</button>
+        : `<p class="tiny faint" style="margin:0">Pick formats and grades, add them to the list, then create them all. Adding one that already exists offers a second batch for another day.</p>`}
+      <div class="ctfoot"><button class="btn ghost sm ctcollapse" id="pbtoggle" aria-expanded="true">Collapse ▴</button></div>
     </div>`;
   }
   const gradeKey = d => ((d.grade && d.grade[0]) || "d").toLowerCase();
@@ -1765,7 +1776,7 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-pf]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.pf; pf.has(k) ? pf.delete(k) : pf.add(k); render(); }));
     el.querySelectorAll("[data-pg]").forEach(b => b.addEventListener("click", () => { const g = b.dataset.pg; pg.has(g) ? pg.delete(g) : pg.add(g); render(); }));
     q("#pbatch") && q("#pbatch").addEventListener("click", addBatch);
-    q("#pbtoggle") && q("#pbtoggle").addEventListener("click", () => { builderOpen = !builderOpen; render(); });
+    q("#pbtoggle") && q("#pbtoggle").addEventListener("click", () => { const t = findT(openId); if (t) { adSetCollapsed(t.id, !adIsCollapsed(t.id)); render(); } });
     q("#pclear") && q("#pclear").addEventListener("click", () => { draft.clear(); render(); });
     el.querySelectorAll("[data-pdel]").forEach(b => b.addEventListener("click", () => { draft.delete(b.dataset.pdel); render(); }));
     q("#pcreate") && q("#pcreate").addEventListener("click", createDivisions);
