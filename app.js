@@ -989,7 +989,7 @@ const HOME_ICONS = {
 const TITLES = { home: "Home", tonight: "Open Play", players: "Players", tournaments: "Tournament", how: "How it works" };
 function renderHome() {
   const name = (S.branding && S.branding.name || "").trim();
-  V.home.innerHTML = `<div><div class="eyebrow">${name ? esc(name) : "Court Sense"}</div><h2 style="font-size:22px">What would you like to do?</h2></div>
+  V.home.innerHTML = `<div><div class="eyebrow">${name ? esc(name) : "Court Sense"}</div></div>
     <div class="dash">` + HOME_ITEMS.map(it => `
       <button class="dashcard" data-go="${it.k}">
         <span class="dashicon ${it.k}">${HOME_ICONS[it.k]}</span>
