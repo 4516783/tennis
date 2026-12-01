@@ -841,7 +841,7 @@ export function createTournaments(ctx) {
     }
     return `<div class="court divcard${m.done ? " won" : ""}" data-mcard="${m.id}" style="--gbar:var(--t-${gradeKey(d)})">
       ${modalHtml}
-      <div class="court-hd"><span class="cn">Court ${n}</span><span class="cavg">${divLabel(d)} · Tennis</span>
+      <div class="court-hd"><span class="cn">Court ${n}</span><span class="cavg">${divLabel(d)}</span>
         <span class="games-badge" title="Games">${m.scoreA || 0}–${m.scoreB || 0}</span></div>
       <div class="tgrow"><div class="tgid"><div class="teamtag">Team A</div><div class="tgname">${teamName(d, m.a)}</div></div><div class="tgpt num">${sideDisp("A")}</div></div>
       <div class="tgvs">${stateTxt || "vs"}</div>
