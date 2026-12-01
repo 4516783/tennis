@@ -193,8 +193,8 @@ main{max-width:860px;margin:0 auto;
 .wonbtns{display:flex;gap:8px;width:100%;margin-top:6px}
 .wonbtns .btn{flex:1}
 .court-hd{background:var(--court-deep);color:var(--on-court);padding:9px 14px;display:flex;align-items:center;gap:8px}
-.court-hd .cn{font-family:var(--fdisplay);font-weight:800;font-size:15px}
-.court-hd .cavg{margin-left:auto;font-family:var(--fmono);font-size:12px;color:#9fc0e6}
+.court-hd .cn{font-family:var(--fdisplay);font-weight:800;font-size:15px;flex:none;white-space:nowrap}
+.court-hd .cavg{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--fmono);font-size:12px;color:#9fc0e6}
 .team{padding:12px 14px}
 .team.b{border-top:1px dashed var(--border)}
 .teamtag{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--court);margin-bottom:2px}
@@ -483,8 +483,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .rotq-row{display:flex;align-items:center;gap:8px;padding:5px 2px}
 .rotq-row+.rotq-row{border-top:1px solid var(--border)}
 /* tiebreak */
-.games-badge{margin-left:auto;font-family:var(--fmono);font-weight:800;font-size:13px;color:var(--muted);
-  background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:2px 7px}
+.games-badge{margin-left:auto;flex:none;white-space:nowrap;font-family:var(--fmono);font-weight:800;font-size:13px;
+  color:var(--on-court);background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.22);border-radius:7px;padding:2px 7px}
 .court.tiebreak{border-color:var(--court);box-shadow:0 0 0 2px color-mix(in srgb,var(--court) 25%,transparent)}
 .livescore.tb .sval{color:var(--court)}
 .tbcap{color:var(--court);font-weight:800}
@@ -498,8 +498,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .tbtag{flex:none;font-family:var(--fmono);font-size:10.5px;font-weight:800;color:var(--court);
   background:color-mix(in srgb,var(--court) 12%,transparent);border-radius:6px;padding:1px 6px}
 /* live timers */
-.matchclock{margin-left:auto;font-family:var(--fmono);font-weight:800;font-size:13px;color:var(--court);
-  background:color-mix(in srgb,var(--court) 10%,transparent);border-radius:7px;padding:2px 7px}
+.matchclock{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--fmono);font-weight:800;font-size:13px;
+  color:var(--on-court);background:rgba(255,255,255,.12);border-radius:7px;padding:2px 7px}
 .games-badge{margin-left:6px}
 .timerbox{display:flex;flex-direction:column;align-items:center;gap:4px;margin:8px 0;padding:10px;
   border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
@@ -510,8 +510,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .timerbox.timer-done .timerlabel,.timerbox.timer-done .timerval{color:#fff}
 @keyframes timerpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--court) 60%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
 .court.warming{border-color:#e8a33d;box-shadow:0 0 0 2px color-mix(in srgb,#e8a33d 25%,transparent)}
-.sets-badge{margin-left:auto;font-family:var(--fmono);font-weight:800;font-size:13px;color:#fff;background:var(--court);
-  border-radius:7px;padding:2px 8px}
+.sets-badge{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--fmono);font-weight:800;font-size:13px;color:#fff;
+  background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);border-radius:7px;padding:2px 8px}
 .sets-badge + .games-badge{margin-left:6px}
 .sethist{text-align:center;font-family:var(--fmono);font-size:12px;color:var(--muted);margin:2px 0 4px}
 /* match-count badges */
