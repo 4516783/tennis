@@ -427,6 +427,9 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .ctctls .gnum{width:56px;text-align:center;padding:0 6px}
 .ctunit{font-size:12px;font-weight:700;color:var(--faint)}
 .ctgen{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;margin-left:auto;font-weight:700;font-size:14px;line-height:1;white-space:nowrap}
+/* collapse/expand the call-times list */
+.ctfoot{display:flex;justify-content:center;border-top:1px solid var(--border);margin-top:2px;padding-top:10px}
+.ctcollapse{font-weight:700}
 /* long-press feedback on a call-time row (press and hold to pick it up) */
 .ctrow.ctpending{background:color-mix(in srgb,var(--accent) 10%,var(--surface));transition:background .12s ease}
 /* tournament settings popover (holds Delete) */

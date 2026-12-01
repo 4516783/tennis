@@ -396,10 +396,29 @@ export function createTournaments(ctx) {
   // One combined panel: who's playing + order (checkbox, arrows, drag) with each division's
   // day & call time in the same row. Generate auto-fills the call times; every field stays
   // hand-editable afterwards.
+  // Collapse state for the call-times list is a local, per-tournament convenience (kept in
+  // localStorage so it survives a reload) — not synced, so collapsing on one device doesn't
+  // fold it up on another.
+  const ctCollapseKey = tid => "cs_ctcollapse_" + tid;
+  const ctIsCollapsed = tid => { try { return localStorage.getItem(ctCollapseKey(tid)) === "1"; } catch (_) { return false; } };
+  const ctSetCollapsed = (tid, v) => { try { v ? localStorage.setItem(ctCollapseKey(tid), "1") : localStorage.removeItem(ctCollapseKey(tid)); } catch (_) {} };
+  const fmtHM = s => { const p = String(s || "").split(":"); const h = +p[0], m = +p[1]; if (isNaN(h)) return s || ""; const ap = h < 12 ? "AM" : "PM"; return `${((h + 11) % 12) + 1}:${String(isNaN(m) ? 0 : m).padStart(2, "0")} ${ap}`; };
   function autoCallTimesHtml(t) {
     const start = t.ctStart || "09:00";
     const gap = Math.max(5, parseInt(t.ctGap, 10) || 90);
     const ordered = ctDivsOrdered(t);
+    const collapsed = ctIsCollapsed(t.id);
+    if (collapsed) {
+      const nPlay = ordered.filter(d => !d.ctSkip).length;
+      const nSet = ordered.filter(d => !d.ctSkip && d.callTime).length;
+      return `<div class="card pad">
+        <div class="row spread" style="align-items:center;gap:12px">
+          <div><div class="eyebrow">Call times</div>
+            <span class="tiny faint">${nPlay} division${nPlay !== 1 ? "s" : ""} playing${nSet ? ` · ${nSet} timed` : ""} · from ${fmtHM(start)}</span></div>
+          <button class="btn ghost sm ctcollapse" id="ct_toggle" aria-expanded="false">Expand ▾</button>
+        </div>
+      </div>`;
+    }
     const rows = ordered.map((d, idx) => {
       const playing = !d.ctSkip;
       return `<div class="ctrow${playing ? "" : " off"}" data-ctid="${d.id}">
@@ -430,6 +449,7 @@ export function createTournaments(ctx) {
         <button class="btn primary ctgen" id="ct_gen">Generate call times</button>
       </div>
       <div class="ctlist">${rows}</div>
+      <div class="ctfoot"><button class="btn ghost sm ctcollapse" id="ct_toggle" aria-expanded="true">Collapse ▴</button></div>
     </div>`;
   }
   function batchModalHtml() {
@@ -1726,6 +1746,7 @@ export function createTournaments(ctx) {
     }
     el.querySelectorAll("[data-open]").forEach(c => c.addEventListener("click", () => { openId = c.dataset.open; ensureTennis(findT(openId)); newOpen = false; build = null; detailTab = "setup"; pf.clear(); pg.clear(); draft.clear(); render(); }));
     q("#tBack") && q("#tBack").addEventListener("click", () => { openId = null; build = null; pf.clear(); pg.clear(); draft.clear(); render(); });
+    q("#ct_toggle") && q("#ct_toggle").addEventListener("click", () => { const t = findT(openId); if (t) { ctSetCollapsed(t.id, !ctIsCollapsed(t.id)); render(); } });
     q("#tSettings") && q("#tSettings").addEventListener("click", e => { e.stopPropagation(); tSettingsOpen = !tSettingsOpen; render(); });
     q("#tDelete") && q("#tDelete").addEventListener("click", () => { tSettingsOpen = false; delTourStep = 1; render(); });
     q("#tDelStep2") && q("#tDelStep2").addEventListener("click", () => { delTourStep = 2; render(); });
