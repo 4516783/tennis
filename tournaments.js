@@ -367,14 +367,14 @@ export function createTournaments(ctx) {
     return h;
   }
   function tDatesHtml(t) {
-    return `<div class="card pad datesbar">
-      <div class="row wrap" style="gap:14px;align-items:flex-end">
-        <label class="divday-lbl tiny muted" title="First day of the tournament">Start date
+    return `<div class="card pad datesbar stack" style="gap:10px">
+      <div class="datesgrid">
+        <label class="field" title="First day of the tournament">Start date
           <input type="date" id="tf_estart" value="${t.startDate || ""}"></label>
-        <label class="divday-lbl tiny muted" title="Last day — leave same as start for a one-day event">End date
+        <label class="field" title="Last day — leave same as start for a one-day event">End date
           <input type="date" id="tf_eend" value="${t.endDate || t.startDate || ""}"></label>
-        <span class="tiny faint">Each division can play on any day in this range.</span>
       </div>
+      <span class="tiny faint">Each division can play on any day in this range.</span>
     </div>`;
   }
   // Clock math for auto call times: "HH:MM" + minutes -> "HH:MM" (same-day, wraps at 24h).
@@ -896,7 +896,7 @@ export function createTournaments(ctx) {
     const d = [...draft.values()], n = pf.size * pg.size;
     return `<div class="card pad stack">
       <div class="eyebrow">Add divisions</div>
-      <div><div class="plbl">Formats</div><div class="chips">${FORMATS.map(f => `<button class="fchip ${pf.has(f.k) ? "on" : ""}" data-pf="${f.k}"><span class="fbox"></span>${f.label}</button>`).join("")}</div></div>
+      <div><div class="plbl">Formats</div><div class="chips fgrid">${FORMATS.map(f => `<button class="fchip ${pf.has(f.k) ? "on" : ""}" data-pf="${f.k}"><span class="fbox"></span>${f.label}</button>`).join("")}</div></div>
       <div><div class="plbl">Grades</div><div class="chips">${GRADES.slice().reverse().map(g => `<span class="tchip pick ${pg.has(g) ? "sel" : ""}" data-tier="${g[0].toLowerCase()}" data-pg="${g}">${g}</span>`).join("")}</div></div>
       <div class="row wrap" style="gap:8px">
         <button class="btn sm primary" id="pbatch" ${n ? "" : "disabled"}>+ Add ${n ? n + " " : ""}to list</button>
