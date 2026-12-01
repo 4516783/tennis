@@ -976,7 +976,7 @@ const HOME_ITEMS = [
   { k: "tonight", title: "Open Play", desc: "Run tonight's session — queue, courts, scores and live ratings." },
   { k: "tournaments", title: "Tournament", desc: "Round-robins and brackets, with standings and the quotient tiebreak." },
   { k: "players", title: "Players", desc: "Your club roster, with D2–A1 grades and reliability." },
-  { k: "how", title: "How it works", desc: "Ratings, grades and the queue, explained." },
+  // "How it works" hidden from the menu for now (the section still exists; re-add this item to restore it)
   { k: "settings", title: "Settings", desc: "Club name, logo and cloud sync." },
 ];
 const HOME_ICONS = {
