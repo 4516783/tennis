@@ -1107,7 +1107,7 @@ async function liveTick() {
     save();
     if (res.changed || livePendingRender) {
       if (editingTournament()) { livePendingRender = true; }       // don't yank a field mid-edit
-      else { livePendingRender = false; renderTonight(); renderPlayers(); if (Tournaments) Tournaments.render(); }
+      else { livePendingRender = false; renderTonight(); renderPlayers(); if (Tournaments) Tournaments.render(true); }
     }
     const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     liveStatus(`Live · in sync · ${time}`, "var(--good)");

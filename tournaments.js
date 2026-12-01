@@ -269,7 +269,10 @@ export function createTournaments(ctx) {
 
   const findDiv = id => { const t = findT(openId); return t && t.divisions.find(d => d.id === id); };
 
-  function render() {
+  function render(quiet) {
+    // quiet = a background sync refresh: skip the card entry animation so the
+    // board updates in place instead of flashing every poll.
+    ctx.mount.classList.toggle("no-rise", !!quiet);
     ctx.mount.innerHTML = openId ? detailHtml(findT(openId)) : listHtml();
     wire();
     syncTicker();
