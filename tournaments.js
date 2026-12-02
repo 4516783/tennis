@@ -978,10 +978,7 @@ export function createTournaments(ctx) {
     if (adIsCollapsed(t.id)) {
       return `<div class="card pad stack">
         <div class="eyebrow">Add divisions</div>
-        ${t.divisions.length
-          ? `<div class="preview">${addedChips()}</div>`
-          : `<p class="tiny faint" style="margin:0">No divisions added yet.</p>`}
-        <div class="ctfoot"><button class="btn ghost sm ctcollapse" id="pbtoggle" aria-expanded="false">+ Add more to list</button></div>
+        <div class="preview">${t.divisions.length ? addedChips() : ""}<button class="btn ghost sm ctcollapse addmore" id="pbtoggle" aria-expanded="false">+ Add more to list</button></div>
       </div>`;
     }
     return `<div class="card pad stack">

@@ -610,7 +610,8 @@ nav.subnav{position:sticky;top:calc(env(safe-area-inset-top,0px) + 58px);z-index
 .fchip.on .fbox::after{content:"";width:5px;height:9px;border:2px solid var(--on-court);border-top:0;border-left:0;transform:rotate(45deg) translate(-1px,-1px)}
 .tchip.pick{cursor:pointer}
 .tchip.sel{outline:2px solid currentColor;outline-offset:1px}
-.preview{display:flex;flex-wrap:wrap;gap:6px}
+.preview{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.preview .addmore{padding:4px 12px}
 .dchip{display:inline-flex;align-items:center;gap:7px;font-size:12px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:4px 10px}
 .dchip .x{border:none;background:none;color:var(--faint);font-size:14px;line-height:1;cursor:pointer;padding:0}
 .dchip .x:hover{color:var(--court)}
