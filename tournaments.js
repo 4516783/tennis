@@ -4,6 +4,7 @@
 // Matches, standings and scheduling are later phases.
 import { TIERS, tierOf, makePlayer } from "./engine.js";
 import { tennisCfg, pointLabel, isSuddenDeath } from "./tennis.js";
+import { parseEntrants, teamIssue, divKey } from "./entrants.js";
 
 const GRADE_RATING = { D2: 2.0, D1: 2.6, C2: 3.0, C1: 3.4, B2: 3.8, B1: 4.2, A2: 4.6, A1: 5.0 };
 
@@ -30,6 +31,9 @@ export function createTournaments(ctx) {
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const players = () => ctx.state.players;
   const tournaments = () => ctx.state.tournaments;
+  // Guests play in one tournament without joining the club roster; they live on t.guests.
+  const guestById = pid => { for (const t of tournaments() || []) { const g = (t.guests || []).find(p => p.id === pid); if (g) return g; } return null; };
+  const byId = pid => ctx.byId(pid) || guestById(pid);
   const findT = id => tournaments().find(t => t.id === id);
   const catLabel = c => (CATS.find(x => x[0] === c) || [])[1] || c;
   const discLabel = d => (DISCS.find(x => x[0] === d) || [])[1] || d;
@@ -40,7 +44,7 @@ export function createTournaments(ctx) {
   const divLabel = d => batchNo(d) > 1 ? `${divLabelBase(d)} · Batch ${batchNo(d)}` : divLabelBase(d);
   const batchTag = d => batchNo(d) > 1 ? ` <span class="batchtag">batch ${batchNo(d)}</span>` : "";
   const teamSize = d => d.discipline === "singles" ? 1 : 2;
-  const gradeOf = pid => { const p = ctx.byId(pid); return p ? tierOf(p.rating).cls : "—"; };
+  const gradeOf = pid => { const p = byId(pid); return p ? tierOf(p.rating).cls : "—"; };
   const fmtDate = s => { try { return new Date(s + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }); } catch (e) { return s; } };
   const weekdayOf = s => { try { return new Date(s + "T12:00:00").toLocaleDateString(undefined, { weekday: "long" }); } catch (e) { return ""; } };
 
@@ -288,13 +292,20 @@ export function createTournaments(ctx) {
   let docTSetClose = null; // document listener that closes the settings popover on an outside click
   let pf = new Set(), pg = new Set(), draft = new Map(); // division batch builder: formats, grades, staged divisions
 
+  let imp = null; // entrants import under review (see impModalHtml)
+  let impPaste = null; // pasted text while the paste box is open (null = closed)
+  let impResult = ""; // one-line summary of the last import, shown on the import card
+  let waitSel = null; // { divId, pid } — first player tapped in a division's "needs a partner" list
+
   const findDiv = id => { const t = findT(openId); return t && t.divisions.find(d => d.id === id); };
 
   function render(quiet) {
     // quiet = a background sync refresh: skip the card entry animation so the
     // board updates in place instead of flashing every poll.
     ctx.mount.classList.toggle("no-rise", !!quiet);
+    const impScroll = (ctx.mount.querySelector(".impanel") || {}).scrollTop || 0; // keep the review panel's place across re-renders
     ctx.mount.innerHTML = openId ? detailHtml(findT(openId)) : listHtml();
+    const ip = ctx.mount.querySelector(".impanel"); if (ip) ip.scrollTop = impScroll;
     wire();
     syncTicker();
   }
@@ -595,6 +606,235 @@ export function createTournaments(ctx) {
     }
     newPlayerPrompt = null; ctx.save(); render();
   }
+  /* ---------- entrants import (CSV / pasted list → divisions, teams, players) ---------- */
+  const shortDiv = (category, discipline, grade) => `${CAT_ABBR[category] || ""}${DISC_ABBR[discipline] || ""} · ${grade}`;
+  const SRC_LABEL = { row: "Same row", cell: "Same cell", partner: "Partner column", team: "Team number", guess: "Guessed: next row", manual: "Paired by you" };
+  const lowestGrade = gs => (gs || []).filter(g => GRADES.includes(g)).sort((a, b) => GRADES.indexOf(b) - GRADES.indexOf(a))[0] || null;
+
+  function importCardHtml() {
+    return `<div class="card pad stack impcard">
+      <div class="eyebrow">Import entrants</div>
+      <p class="tiny muted" style="margin:0">Upload a CSV or paste a list of teams. Divisions, pairs and new players are set up for you, and anything unclear is asked before it's added.</p>
+      <div class="row wrap" style="gap:8px">
+        <label class="btn sm primary impfile">Upload CSV<input type="file" id="imp_file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+        <button class="btn sm ghost" id="imp_pastebtn" aria-expanded="${impPaste != null}">${impPaste != null ? "Close paste" : "Paste list"}</button>
+      </div>
+      ${impPaste != null ? `<textarea id="imp_text" rows="6" placeholder="Women's Doubles C1, Bobbie H, Andy Ayes&#10;Mixed Doubles C1, Bobbie H, Ronald Q">${esc(impPaste)}</textarea>
+        <div class="row" style="justify-content:flex-end"><button class="btn sm primary" id="imp_review">Review</button></div>` : ""}
+      ${impResult ? `<p class="tiny impdone" style="margin:0">${esc(impResult)}</p>` : ""}
+    </div>`;
+  }
+  function startImport(text, fileName) {
+    const t = findT(openId); if (!t) return;
+    const r = parseEntrants(text, [...players(), ...(t.guests || [])]);
+    if (!r.groups.length) {
+      impResult = r.orphans.length
+        ? "No divisions found. Put a division like \"WD C1\" in each row, or as a heading above its teams."
+        : "Couldn't find any entries. Each team needs a division (like WD C1) and player names.";
+      render(); return;
+    }
+    const people = {};
+    Object.entries(r.people).forEach(([k, p]) => {
+      const m = p.match, linked = m.status === "exact" || m.status === "short";
+      people[k] = { raw: p.raw, status: m.status, candidates: m.candidates, id: linked ? m.id : null,
+        kind: linked ? "link" : null, // link (existing player) | member | guest | null (undecided)
+        asNew: m.status === "new", gender: p.gender, level: p.level, cats: [...p.cats], grades: [...p.grades] };
+    });
+    imp = {
+      fileName: fileName || "Pasted list", rows: r.rows, people, orphans: r.orphans,
+      groups: r.groups.map(g => ({ ...g, sel: null, teams: g.teams.map(tm => ({ ...tm, state: (tm.source === "guess" || tm.flag) ? "pending" : "ok" })) })),
+    };
+    impPaste = null; impResult = ""; render();
+  }
+  const impP = k => imp.people[k];
+  const impDecided = p => p.kind === "link" ? !!p.id : (p.kind === "member" || p.kind === "guest");
+  const inferGender = p => p.cats.includes("womens") ? "f" : p.cats.includes("mens") ? "m" : null;
+  const impLinked = k => { const p = impP(k); return p.kind === "link" && p.id ? byId(p.id) : null; };
+  const impName = k => { const pl = impLinked(k); return pl ? pl.name : impP(k).raw; };
+  const impGender = k => { const pl = impLinked(k); if (pl) return pl.gender || null; const p = impP(k); return p.gender || inferGender(p); };
+  const impIssue = (g, tm) => tm.state === "kept" ? null : teamIssue(g.category, g.discipline, tm.names.map(impGender));
+  const impUsed = () => [...new Set(imp.groups.flatMap(g => [...g.teams.flatMap(x => x.names), ...g.loose]))];
+  const impReady = (g, tm) => (tm.state === "ok" || tm.state === "kept") && !impIssue(g, tm) && tm.names.every(k => impDecided(impP(k)));
+
+  function impPersonHtml(k) {
+    const p = impP(k), raw = esc(p.raw);
+    const back = `<button class="linkbtn" data-impback="${k}">Back</button>`;
+    let body;
+    if (p.kind === "link" && p.id) {
+      const pl = byId(p.id);
+      body = `<span class="grow"><b>${raw}</b> <span class="faint">→</span> ${esc(pl ? pl.name : "?")}${pl && pl.guest ? ` <span class="guesttag static">Guest</span>` : ""}</span>
+        <button class="btn sm ghost" data-impnot="${k}">${p.status === "short" ? "Not them" : "Change"}</button>`;
+    } else if (!p.asNew && p.status === "suggest") {
+      const c = byId(p.candidates[0]);
+      body = `<span class="grow"><b>${raw}</b> isn't in the club roster. Did you mean <b>${esc(c ? c.name : "?")}</b>?</span>
+        <span class="row" style="gap:6px"><button class="btn sm primary" data-implink="${k}:${p.candidates[0]}">Yes</button><button class="btn sm ghost" data-impnew="${k}">No, new player</button></span>`;
+    } else if (!p.asNew && p.status === "ambiguous") {
+      body = `<span class="grow"><b>${raw}</b> matches ${p.candidates.length} players</span>
+        <select class="impsel" data-impchoose="${k}"><option value="">Choose…</option>${p.candidates.map(id => { const c = byId(id); return c ? `<option value="${id}">${esc(c.name)}</option>` : ""; }).join("")}<option value="new">Someone new</option></select>`;
+    } else {
+      const needG = !p.gender && !inferGender(p);
+      body = `<span class="grow"><b>${raw}</b> isn't in the club roster. Add as:</span>
+        <span class="row wrap" style="gap:6px;justify-content:flex-end">
+          <span class="seg"><button data-impkind="${k}:member" aria-pressed="${p.kind === "member"}">Member</button><button data-impkind="${k}:guest" aria-pressed="${p.kind === "guest"}">Guest</button></span>
+          ${needG ? `<span class="seg" title="Gender"><button data-impg="${k}:f" aria-pressed="${p.gender === "f"}">W</button><button data-impg="${k}:m" aria-pressed="${p.gender === "m"}">M</button></span>` : ""}
+          ${p.status !== "new" ? back : ""}</span>`;
+    }
+    return `<div class="improw imperson${impDecided(p) ? "" : " undecided"}">${body}</div>`;
+  }
+  function impTeamHtml(gi, g, tm, ti) {
+    const names = tm.names.map(k => esc(impName(k)) + (impP(k).kind === "guest" ? ` <span class="guesttag static">Guest</span>` : "")).join(` <span class="faint">+</span> `);
+    const iss = impIssue(g, tm);
+    let tags = "", btns = "";
+    if (tm.moved) tags += `<span class="imptag sure">Moved from ${tm.moved}</span>`;
+    if (tm.state === "pending") {
+      tags += tm.flag === "conflict" ? `<span class="imptag bad">Partners don't match</span>` : `<span class="imptag guess">${SRC_LABEL.guess}</span>`;
+      btns = `<button class="btn sm primary" data-impok="${gi}:${ti}">Looks right</button><button class="btn sm ghost" data-impsplit="${gi}:${ti}">Split</button>`;
+    } else if (iss) {
+      tags += `<span class="imptag bad">${esc(iss.msg)}</span>`;
+      btns = (iss.moveTo ? `<button class="btn sm primary" data-impmove="${gi}:${ti}:${iss.moveTo}">Move to ${shortDiv(iss.moveTo, g.discipline, g.grade)}</button>` : "") +
+        `<button class="btn sm ghost" data-impkeep="${gi}:${ti}">Keep</button>`;
+    } else if (g.discipline === "doubles" && !tm.moved) {
+      tags += `<span class="imptag sure">${tm.state === "kept" ? "Kept" : tm.source === "guess" ? "Confirmed" : SRC_LABEL[tm.source] || "Paired"}</span>`;
+    }
+    return `<div class="improw"><span class="grow">${names}</span><span class="row wrap" style="gap:6px;justify-content:flex-end">${tags}${btns}</span></div>`;
+  }
+  function impModalHtml(t) {
+    if (!imp) return "";
+    const used = impUsed();
+    const ppl = used.filter(k => impP(k).status !== "exact");
+    const undecided = used.filter(k => !impDecided(impP(k)));
+    const newUndecided = used.filter(k => { const p = impP(k); return !impDecided(p) && (p.asNew || p.status === "new"); });
+    let ready = 0, look = undecided.length;
+    imp.groups.forEach(g => g.teams.forEach(tm => { if (impReady(g, tm)) ready++; else if (tm.state === "pending" || impIssue(g, tm)) look++; }));
+    const loose = imp.groups.reduce((n, g) => n + (g.discipline === "doubles" ? g.loose.length : 0), 0);
+    const groupsHtml = imp.groups.map((g, gi) => {
+      if (!g.teams.length && !g.loose.length) return "";
+      const exists = t.divisions.some(x => sameDiv(x, g));
+      const looseHtml = g.loose.length && g.discipline === "doubles" ? `<div class="improw" style="display:block">
+          <div class="tiny muted" style="margin-bottom:6px">Needs a partner · tap two to pair</div>
+          <div class="preview">${g.loose.map(k => `<button class="wchip${g.sel === k ? " sel" : ""}" data-imppick="${gi}:${k}">${esc(impName(k))}</button>`).join("")}</div></div>` : "";
+      return `<div class="impsec">
+        <div class="impsechd"><span class="gdot" style="background:var(--t-${(g.grade[0] || "d").toLowerCase()})"></span>${catLabel(g.category)} ${discLabel(g.discipline)} · ${g.grade}
+          ${exists ? "" : `<span class="imptag new">New division</span>`}</div>
+        ${g.teams.map((tm, ti) => impTeamHtml(gi, g, tm, ti)).join("")}${looseHtml}
+      </div>`;
+    }).join("");
+    const go = undecided.length
+      ? `<button class="btn cta" id="imp_apply" data-undecided="1">Answer ${undecided.length} player question${undecided.length > 1 ? "s" : ""}</button>`
+      : `<button class="btn cta" id="imp_apply">${ready ? `Add ${ready} ${ready === 1 ? "entry" : "entries"}` : "Done"}</button>`;
+    return `<div class="pagemodal"><div class="wonpanel impanel">
+      <div class="woneyebrow">Import entrants</div>
+      <div class="wontitle">${esc(imp.fileName)}</div>
+      <div class="wonsub">${imp.rows} rows · ${imp.groups.filter(g => g.teams.length || g.loose.length).length} divisions · ${ready} ready${look ? ` · ${look} need${look === 1 ? "s" : ""} a look` : ""}</div>
+      ${ppl.length ? `<div class="impsec">
+        <div class="impsechd">Players${newUndecided.length > 1 ? `<span class="row" style="gap:6px;margin-left:auto"><button class="btn sm ghost" data-impall="guest">All new as guests</button><button class="btn sm ghost" data-impall="member">All new as members</button></span>` : ""}</div>
+        ${ppl.map(impPersonHtml).join("")}</div>` : ""}
+      ${groupsHtml}
+      ${imp.orphans.length ? `<div class="impsec"><div class="impsechd">No division found</div><div class="improw"><span class="grow tiny muted">${imp.orphans.map(esc).join(", ")}: put a division in their row or a heading above them, then import again.</span></div></div>` : ""}
+      ${loose ? `<p class="tiny muted" style="margin:0;text-align:left">Anyone left without a partner is added to their division's "needs a partner" list, so you can pair them later.</p>` : ""}
+      <div class="wonbtns"><button class="btn ghost" id="imp_cancel">Cancel</button>${go}</div>
+    </div></div>`;
+  }
+  // Review-screen actions — each tweaks `imp` and re-renders.
+  function impAct(kind, a, b, c) {
+    if (!imp) return;
+    const g = imp.groups[+a];
+    if (kind === "kind") { const p = impP(a); p.kind = b; p.id = null; }
+    else if (kind === "gender") impP(a).gender = b;
+    else if (kind === "link") { const p = impP(a); p.kind = "link"; p.id = b; p.asNew = false; }
+    else if (kind === "new") { const p = impP(a); p.asNew = true; p.kind = null; p.id = null; }
+    else if (kind === "not") { const p = impP(a); p.kind = null; p.id = null; p.asNew = p.status === "short"; }
+    else if (kind === "back") { const p = impP(a); p.asNew = false; p.kind = p.status === "short" ? "link" : null; p.id = p.status === "short" ? p.candidates[0] : null; }
+    else if (kind === "choose") { if (b === "new") impAct("new", a); else if (b) impAct("link", a, b); return; }
+    else if (kind === "all") impUsed().forEach(k => { const p = impP(k); if (!impDecided(p) && (p.asNew || p.status === "new")) p.kind = a; });
+    else if (kind === "ok") g.teams[+b].state = "ok";
+    else if (kind === "keep") g.teams[+b].state = "kept";
+    else if (kind === "split") { const tm = g.teams.splice(+b, 1)[0]; g.loose.push(...tm.names.filter(k => !g.loose.includes(k))); }
+    else if (kind === "move") {
+      const tm = g.teams.splice(+b, 1)[0];
+      const key = divKey({ category: c, discipline: g.discipline, grade: g.grade });
+      let tg = imp.groups.find(x => x.key === key);
+      if (!tg) { tg = { key, category: c, discipline: g.discipline, grade: g.grade, teams: [], loose: [], sel: null }; imp.groups.splice(+a + 1, 0, tg); }
+      tm.state = "ok"; tm.moved = shortDiv(g.category, g.discipline, g.grade); tg.teams.push(tm);
+    }
+    else if (kind === "pick") {
+      if (!g.sel || g.sel === b) g.sel = g.sel === b ? null : b;
+      else { g.teams.push({ names: [g.sel, b], source: "manual", flag: null, state: "ok" }); g.loose = g.loose.filter(k => k !== g.sel && k !== b); g.sel = null; }
+    }
+    render();
+  }
+  function applyImport() {
+    const t = findT(openId); if (!t || !imp) return;
+    const undecided = impUsed().filter(k => !impDecided(impP(k)));
+    if (undecided.length) { const el = ctx.mount.querySelector(".imperson.undecided"); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); el.classList.add("nudge"); } return; }
+    const made = {}; let members = 0, guests = 0, added = 0, dup = 0, newDivs = 0, waiting = 0;
+    const pidOf = k => {
+      const p = impP(k);
+      if (p.kind === "link") return p.id;
+      if (made[k]) return made[k];
+      const grade = p.level || lowestGrade(p.grades);
+      const pl = makePlayer(p.raw, GRADE_RATING[grade] || 3.5, p.gender || inferGender(p));
+      if (p.kind === "guest") { pl.guest = true; (t.guests = t.guests || []).push(pl); guests++; }
+      else { players().push(pl); members++; }
+      return (made[k] = pl.id);
+    };
+    imp.groups.forEach(g => {
+      const ready = [], wait = [...g.loose];
+      g.teams.forEach(tm => { if (impReady(g, tm)) ready.push(tm); else wait.push(...tm.names); });
+      if (!ready.length && (!wait.length || g.discipline === "singles")) return;
+      let d = t.divisions.filter(x => sameDiv(x, g)).sort((x, y) => batchNo(x) - batchNo(y))[0];
+      if (!d) { d = { id: uid("d"), category: g.category, discipline: g.discipline, grade: g.grade, teams: [], matches: [] }; t.divisions.push(d); newDivs++; }
+      ready.forEach(tm => {
+        const pids = tm.names.map(pidOf), key = pids.slice().sort().join("+");
+        const exists = d.teams.some(x => x.players.slice().sort().join("+") === key) || (pids.length === 1 && d.teams.some(x => x.players.includes(pids[0])));
+        if (exists) { dup++; return; }
+        d.teams.push({ id: uid("tm"), players: pids }); added++;
+      });
+      if (g.discipline === "doubles") {
+        const inTeam = new Set(d.teams.flatMap(x => x.players)), w = new Set(d.waiting || []);
+        wait.forEach(k => { const pid = pidOf(k); if (!inTeam.has(pid) && !w.has(pid)) { w.add(pid); waiting++; } });
+        d.waiting = [...w].filter(pid => !inTeam.has(pid));
+      }
+    });
+    const bits = [`Added ${added} ${added === 1 ? "entry" : "entries"}`];
+    if (newDivs) bits.push(`${newDivs} new division${newDivs > 1 ? "s" : ""}`);
+    if (members) bits.push(`${members} new member${members > 1 ? "s" : ""}`);
+    if (guests) bits.push(`${guests} guest${guests > 1 ? "s" : ""}`);
+    if (waiting) bits.push(`${waiting} waiting for a partner`);
+    if (dup) bits.push(`${dup} already entered, skipped`);
+    impResult = bits.join(" · ") + ".";
+    imp = null; ctx.save(); render();
+  }
+  // "Needs a partner" list on a doubles division card: tap two names to make a team.
+  function waitingHtml(d) {
+    const w = (d.waiting || []).filter(pid => byId(pid));
+    if (!w.length || teamSize(d) === 1) return "";
+    return `<div class="waitbox"><div class="tiny muted">Needs a partner · tap two to pair</div>
+      <div class="preview">${w.map(pid => { const p = byId(pid), on = waitSel && waitSel.divId === d.id && waitSel.pid === pid;
+        return `<span class="wchip${on ? " sel" : ""}"><button class="wname" data-wpick="${d.id}:${pid}">${esc(p.name)}${p.guest ? ` <span class="guesttag static">Guest</span>` : ""}</button><button class="x" data-wdel="${d.id}:${pid}" aria-label="Remove ${esc(p.name)}">×</button></span>`; }).join("")}</div></div>`;
+  }
+  function waitPick(divId, pid) {
+    const d = findDiv(divId); if (!d) return;
+    if (!waitSel || waitSel.divId !== divId || waitSel.pid === pid) { waitSel = waitSel && waitSel.divId === divId && waitSel.pid === pid ? null : { divId, pid }; render(); return; }
+    d.teams.push({ id: uid("tm"), players: [waitSel.pid, pid] });
+    d.waiting = (d.waiting || []).filter(x => x !== pid && x !== waitSel.pid);
+    waitSel = null; ctx.save(); render();
+  }
+  function waitDel(divId, pid) {
+    const d = findDiv(divId); if (!d) return;
+    d.waiting = (d.waiting || []).filter(x => x !== pid);
+    if (waitSel && waitSel.pid === pid) waitSel = null;
+    ctx.save(); render();
+  }
+  // Turn a guest into a club member (keeps the same id, so their teams stay intact).
+  function promoteGuest(pid) {
+    const t = tournaments().find(x => (x.guests || []).some(p => p.id === pid)); if (!t) return;
+    const p = t.guests.find(x => x.id === pid);
+    if (!confirm(`Add ${p.name} to the club roster as a member?`)) return;
+    t.guests = t.guests.filter(x => x.id !== pid);
+    delete p.guest; players().push(p);
+    ctx.save(); render();
+  }
   function dateModalHtml() {
     if (!dateChangePrompt) return "";
     return `<div class="pagemodal"><div class="wonpanel">
@@ -607,7 +847,7 @@ export function createTournaments(ctx) {
       </div></div></div>`;
   }
   function setupTabHtml(t) {
-    let h = dateModalHtml() + batchModalHtml() + delDivModalHtml() + newPlayerModalHtml() + tDatesHtml(t) + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
+    let h = dateModalHtml() + batchModalHtml() + delDivModalHtml() + newPlayerModalHtml() + impModalHtml(t) + tDatesHtml(t) + importCardHtml() + divisionBuilderHtml(t) + (t.divisions.length ? autoCallTimesHtml(t) : "");
     if (!t.divisions.length) return h + `<p class="tiny faint" style="margin:0">No divisions yet. Add one (e.g. Women's Doubles · C1), then enter teams from your roster.</p>`;
     const today = todayISO();
     // Division cards follow the same order as the Call times list above, so reordering call
@@ -1009,6 +1249,7 @@ export function createTournaments(ctx) {
         <button class="qbtn qx" data-deldiv="${d.id}" title="Remove division" style="flex:none">×</button>
       </div>`;
     if (d.teams.length) h += `<div class="stack" style="gap:6px;margin-top:10px">` + d.teams.map((tm, i) => teamRow(d, tm, i, t)).join("") + `</div>`;
+    h += waitingHtml(d);
     h += teamBuilderHtml(d);
     h += matchesSectionHtml(t, d);
     return h + `</div>`;
@@ -1018,7 +1259,7 @@ export function createTournaments(ctx) {
   function teamName(d, teamId) {
     const tm = d.teams.find(x => x.id === teamId);
     if (!tm) return "—";
-    return tm.players.map(pid => { const p = ctx.byId(pid); return p ? esc(p.name) : "?"; }).join(" / ");
+    return tm.players.map(pid => { const p = byId(pid); return p ? esc(p.name) : "?"; }).join(" / ");
   }
   const matchPlayed = m => m.endedAt != null || m.done;
   // matches this team has finished, in its division
@@ -1260,12 +1501,13 @@ export function createTournaments(ctx) {
   }
   function teamRow(d, tm, i, t) {
     const names = tm.players.map(pid => {
-      const p = ctx.byId(pid);
+      const p = byId(pid);
       if (!p) return "?";
       // Only tag a player's grade when it differs from the division's — otherwise it just repeats the division grade.
       const g = gradeOf(pid);
       const badge = g && g !== d.grade ? ` <span class="gradetag">${g}</span>` : "";
-      return `${esc(p.name)}${badge}`;
+      const guest = p.guest ? ` <button class="guesttag" data-promote="${pid}" title="Guest for this tournament. Tap to add to the club roster">Guest</button>` : "";
+      return `${esc(p.name)}${badge}${guest}`;
     }).join(` <span class="faint">/</span> `);
     const tc = teamPlayed(d, tm.id);
     return `<div class="trow"><span class="tnum num">${i + 1}</span><span class="grow">${names}</span>
@@ -1278,7 +1520,7 @@ export function createTournaments(ctx) {
     }
     const slots = build.slots.map((pid, idx) => {
       if (pid) {
-        const p = ctx.byId(pid);
+        const p = byId(pid);
         return `<span class="pslot filled" style="flex:0 1 auto"><span class="pslotname">${esc(p.name)} <span class="gradetag">${gradeOf(pid)}</span></span>` +
           `<button class="pslotx" data-unbuild="${idx}">×</button></span>`;
       }
@@ -1314,7 +1556,7 @@ export function createTournaments(ctx) {
     if (!d) return;
     const raw = box.value.trim(), q = raw.toLowerCase();
     const used = new Set([...d.teams.flatMap(tm => tm.players), ...build.slots.filter(Boolean)]);
-    let list = players().filter(p => !used.has(p.id));
+    let list = [...players(), ...((findT(openId) || {}).guests || [])].filter(p => !used.has(p.id));
     if (q) list = list.filter(p => p.name.toLowerCase().includes(q) || (p.reclub || "").toLowerCase().includes(q));
     const want = d.category === "mixed" ? null : (d.category === "womens" ? "f" : "m");
     // Gender: a women's division never lists men and a men's division never lists women
@@ -1388,7 +1630,7 @@ export function createTournaments(ctx) {
     if (!build) return;
     const i = build.slots.indexOf(null);
     if (i < 0) return;
-    const d = findDiv(build.divisionId), p = ctx.byId(pid);
+    const d = findDiv(build.divisionId), p = byId(pid);
     if (d && p) {
       const reasons = [];
       const g = tierOf(p.rating).cls;
@@ -1852,6 +2094,21 @@ export function createTournaments(ctx) {
     el.querySelectorAll("[data-open]").forEach(c => c.addEventListener("click", () => { openId = c.dataset.open; ensureTennis(findT(openId)); newOpen = false; build = null; detailTab = "setup"; pf.clear(); pg.clear(); draft.clear(); render(); }));
     q("#tBack") && q("#tBack").addEventListener("click", () => { openId = null; build = null; pf.clear(); pg.clear(); draft.clear(); render(); });
     q("#ct_toggle") && q("#ct_toggle").addEventListener("click", () => { const t = findT(openId); if (t) { ctSetCollapsed(t.id, !ctIsCollapsed(t.id)); render(); } });
+    // Entrants import: file upload, paste box, and the review screen.
+    { const f = q("#imp_file"); if (f) f.addEventListener("change", () => { const file = f.files && f.files[0]; if (!file) return; const rd = new FileReader(); rd.onload = () => startImport(String(rd.result || ""), file.name); rd.readAsText(file); }); }
+    q("#imp_pastebtn") && q("#imp_pastebtn").addEventListener("click", () => { impPaste = impPaste == null ? "" : null; render(); const ta = q("#imp_text"); if (ta) ta.focus(); });
+    q("#imp_text") && q("#imp_text").addEventListener("input", e => { impPaste = e.target.value; });
+    q("#imp_review") && q("#imp_review").addEventListener("click", () => { if ((impPaste || "").trim()) startImport(impPaste, "Pasted list"); });
+    q("#imp_cancel") && q("#imp_cancel").addEventListener("click", () => { imp = null; render(); });
+    q("#imp_apply") && q("#imp_apply").addEventListener("click", applyImport);
+    const impBind = (attr, kind) => el.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener("click", () => impAct(kind, ...b.dataset[attr.replace(/-./g, s => s[1].toUpperCase())].split(":"))));
+    impBind("impkind", "kind"); impBind("impg", "gender"); impBind("implink", "link"); impBind("impnew", "new"); impBind("impnot", "not");
+    impBind("impback", "back"); impBind("impall", "all"); impBind("impok", "ok"); impBind("impkeep", "keep"); impBind("impsplit", "split");
+    impBind("impmove", "move"); impBind("imppick", "pick");
+    el.querySelectorAll("[data-impchoose]").forEach(s => s.addEventListener("change", () => impAct("choose", s.dataset.impchoose, s.value)));
+    el.querySelectorAll("[data-wpick]").forEach(b => b.addEventListener("click", () => { const [did, pid] = b.dataset.wpick.split(":"); waitPick(did, pid); }));
+    el.querySelectorAll("[data-wdel]").forEach(b => b.addEventListener("click", () => { const [did, pid] = b.dataset.wdel.split(":"); waitDel(did, pid); }));
+    el.querySelectorAll("[data-promote]").forEach(b => b.addEventListener("click", () => promoteGuest(b.dataset.promote)));
     q("#tSettings") && q("#tSettings").addEventListener("click", e => { e.stopPropagation(); tSettingsOpen = !tSettingsOpen; render(); });
     q("#tDelete") && q("#tDelete").addEventListener("click", () => { tSettingsOpen = false; delTourStep = 1; render(); });
     q("#tDelStep2") && q("#tDelStep2").addEventListener("click", () => { delTourStep = 2; render(); });

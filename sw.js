@@ -2,7 +2,7 @@
 // Network-first for our own files so updates always show when online, with a
 // cache fallback so the app still runs offline at the court. Bump CACHE to
 // force older installs to drop their old cache.
-const CACHE = "court-sense-v73";
+const CACHE = "court-sense-v74";
 const ASSETS = [
   "./",
   "index.html",
@@ -14,6 +14,7 @@ const ASSETS = [
   "config.js",
   "sync.js",
   "tennis.js",
+  "entrants.js",
   "swupdate.js",
   "umpire.html",
   "umpire.js",

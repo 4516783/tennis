@@ -21,7 +21,8 @@ let syncing = false, pollTimer = null, lastSync = 0, pushTimer = null;
 
 const appEl = () => document.getElementById("app");
 const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const byId = id => S.players.find(p => p.id === id);
+// Club members, then tournament guests (who play without joining the roster).
+const byId = id => S.players.find(p => p.id === id) || (S.tournaments || []).flatMap(t => t.guests || []).find(p => p.id === id);
 
 /* ---------- state ---------- */
 async function load() {
