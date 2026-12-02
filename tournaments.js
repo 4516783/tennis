@@ -951,16 +951,6 @@ export function createTournaments(ctx) {
   function teamPlayed(d, teamId) {
     return d.matches.filter(m => (m.a === teamId || m.b === teamId) && matchPlayed(m)).length;
   }
-  // matches this player has finished across every team they're on in this tournament
-  function playerPlayed(t, playerId) {
-    let n = 0;
-    (t.divisions || []).forEach(d => {
-      const mine = new Set(d.teams.filter(tm => (tm.players || []).includes(playerId)).map(tm => tm.id));
-      if (!mine.size) return;
-      d.matches.forEach(m => { if ((mine.has(m.a) || mine.has(m.b)) && matchPlayed(m)) n++; });
-    });
-    return n;
-  }
   function genRoundRobin(teams) {
     const ms = [];
     for (let i = 0; i < teams.length; i++)
@@ -1135,6 +1125,9 @@ export function createTournaments(ctx) {
     return `<div class="msched">${courtSel}${timeInp}${state}</div>`;
   }
   function standingsHtml(d, t) {
+    // Nothing to rank until a score exists — a table of all-zeros rows is just noise.
+    const scored = d.matches.some(m => m.scoreA != null || m.scoreB != null || m.done);
+    if (!scored) return `<p class="tiny faint" style="margin-top:14px">Standings appear once a match is scored.</p>`;
     const rows = standings(d, t);
     let h = `<div class="eyebrow" style="margin-top:14px;margin-bottom:6px">Standings
       <span class="infobtn" title="Wins, then head-to-head among tied teams, then quotient (games won ÷ games lost); once a tie is down to two it's head-to-head again" style="cursor:default">i</span></div>
@@ -1171,14 +1164,22 @@ export function createTournaments(ctx) {
     if (t.type === "elimination") return bracketHtml(t, d);
     const pred = predictSchedule(t, d);
     const ordered = [...d.matches].sort((a, b) => ordKey(a) - ordKey(b));
-    let h = `<div class="row spread wrap" style="align-items:center;gap:8px;margin-top:14px;margin-bottom:6px">
-      <div class="eyebrow" style="margin:0">Match order</div>
-      <button class="btn sm" data-shuffle="${d.id}">⤨ Shuffle (balanced rest)</button></div>`;
-    h += `<p class="tiny muted" style="margin:0 0 8px">Order decides who plays first. Shuffle spaces each team's games out so no one plays back-to-back; or set it by hand with the ↑ ↓ arrows.</p>`;
-    h += nextUpLine(d, pred);
-    h += `<div class="stack" style="gap:6px">`;
-    h += ordered.map((m, i) => matchRow(d, m, t, pred, { pos: i, count: ordered.length })).join("");
-    h += `</div><button class="btn ghost sm" data-regen="${d.id}" style="margin-top:8px">Regenerate</button>`;
+    let h = "";
+    if (ordered.length > 1) {
+      // Ordering only means something with more than one match — shuffle, reorder arrows and the
+      // "next up" summary are all noise for a single-match (two-team) division.
+      h += `<div class="row spread wrap" style="align-items:center;gap:8px;margin-top:14px;margin-bottom:6px">
+        <div class="eyebrow" style="margin:0">Match order</div>
+        <button class="btn sm" data-shuffle="${d.id}">⤨ Shuffle (balanced rest)</button></div>`;
+      h += `<p class="tiny muted" style="margin:0 0 8px">Order decides who plays first. Shuffle spaces each team's games out so no one plays back-to-back; or set it by hand with the ↑ ↓ arrows.</p>`;
+      h += nextUpLine(d, pred);
+      h += `<div class="stack" style="gap:6px">`;
+      h += ordered.map((m, i) => matchRow(d, m, t, pred, { pos: i, count: ordered.length })).join("");
+      h += `</div><button class="btn ghost sm" data-regen="${d.id}" style="margin-top:8px">Regenerate</button>`;
+    } else {
+      h += `<div class="eyebrow" style="margin-top:14px;margin-bottom:6px">Match</div>`;
+      h += `<div class="stack" style="gap:6px">${ordered.map(m => matchRow(d, m, t, pred)).join("")}</div>`;
+    }
     h += standingsHtml(d, t);
     return h;
   }
@@ -1186,12 +1187,14 @@ export function createTournaments(ctx) {
     const names = tm.players.map(pid => {
       const p = ctx.byId(pid);
       if (!p) return "?";
-      const played = playerPlayed(t, pid);
-      return `${esc(p.name)} <span class="gradetag">${gradeOf(pid)}</span><span class="mcount" title="Matches this player has played across all divisions">${played}</span>`;
+      // Only tag a player's grade when it differs from the division's — otherwise it just repeats the division grade.
+      const g = gradeOf(pid);
+      const badge = g && g !== d.grade ? ` <span class="gradetag">${g}</span>` : "";
+      return `${esc(p.name)}${badge}`;
     }).join(` <span class="faint">/</span> `);
     const tc = teamPlayed(d, tm.id);
     return `<div class="trow"><span class="tnum num">${i + 1}</span><span class="grow">${names}</span>
-      <span class="tcount" title="Matches this team has played">${tc} played</span>
+      ${tc ? `<span class="tcount" title="Matches this ${teamSize(d) === 1 ? "player" : "team"} has played">${tc} played</span>` : ""}
       <button class="qbtn qx" data-delteam="${d.id}:${tm.id}" title="Remove ${teamSize(d) === 1 ? "player" : "team"}">×</button></div>`;
   }
   function teamBuilderHtml(d) {
