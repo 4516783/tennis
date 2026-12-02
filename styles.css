@@ -431,6 +431,7 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .batchtag{font-weight:700;font-size:10px;letter-spacing:.03em;text-transform:uppercase;color:var(--faint);
   background:color-mix(in srgb,var(--faint) 16%,transparent);border-radius:5px;padding:1px 5px;margin-left:4px}
 @media (max-width:560px){
+  .ctrow .ctchk{order:0}
   .ctrow .ctlabel{order:1;flex:1 1 auto}
   .ctrow .ctrail{order:2;margin-left:auto}
   .ctrow .ctfields{order:3;flex:1 1 100%}

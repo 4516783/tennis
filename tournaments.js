@@ -452,13 +452,13 @@ export function createTournaments(ctx) {
     const rows = ordered.map((d, idx) => {
       const playing = !d.ctSkip;
       return `<div class="ctrow${playing ? "" : " off"}" data-ctid="${d.id}">
+        <label class="ctchk" title="Playing"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
         <span class="ctlabel" style="--gb:var(--t-${gradeKey(d)})">${divLabelBase(d)}${batchTag(d)}</span>
         <div class="ctfields">
           <input type="date" class="divday ctf ctdate" data-divday="${d.id}" value="${dayOf(d)}" aria-label="Day">
           <input type="time" class="divday ctf cttime2" data-calltime="${d.id}" value="${d.callTime || ""}" aria-label="Call time">
         </div>
         <div class="ctrail">
-          <label class="ctchk"><input type="checkbox" data-ctplay="${d.id}" ${playing ? "checked" : ""}></label>
           <span class="morder">
             <button class="iconbtn" data-ctmove="${d.id}:up" title="Earlier" ${idx === 0 ? "disabled" : ""}>↑</button>
             <button class="iconbtn" data-ctmove="${d.id}:down" title="Later" ${idx === ordered.length - 1 ? "disabled" : ""}>↓</button>
