@@ -406,7 +406,7 @@ export function createTournaments(ctx) {
   const ctCollapseKey = tid => "cs_ctcollapse_" + tid;
   const ctIsCollapsed = tid => { try { return localStorage.getItem(ctCollapseKey(tid)) === "1"; } catch (_) { return false; } };
   const ctSetCollapsed = (tid, v) => { try { v ? localStorage.setItem(ctCollapseKey(tid), "1") : localStorage.removeItem(ctCollapseKey(tid)); } catch (_) {} };
-  // Add-divisions picker collapse: same per-tournament, defaults-expanded convenience as Play times,
+  // Add-divisions picker collapse: same per-tournament, defaults-expanded convenience as Call times,
   // so a freshly created tournament always opens with every section expanded.
   const adCollapseKey = tid => "cs_adcollapse_" + tid;
   const adIsCollapsed = tid => { try { return localStorage.getItem(adCollapseKey(tid)) === "1"; } catch (_) { return false; } };
@@ -422,7 +422,7 @@ export function createTournaments(ctx) {
       const nSet = ordered.filter(d => !d.ctSkip && d.callTime).length;
       return `<div class="card pad">
         <div class="row spread" style="align-items:center;gap:12px">
-          <div><div class="eyebrow">Play times</div>
+          <div><div class="eyebrow">Call times</div>
             <span class="tiny faint">${nPlay} division${nPlay !== 1 ? "s" : ""} playing${nSet ? ` · ${nSet} timed` : ""} · from ${fmtHM(start)}</span></div>
           <button class="btn ghost sm ctcollapse" id="ct_toggle" aria-expanded="false">Expand ▾</button>
         </div>
@@ -447,15 +447,15 @@ export function createTournaments(ctx) {
       </div>`;
     }).join("");
     return `<div class="card pad stack">
-      <div class="eyebrow">Play times</div>
-      <p class="tiny faint" style="margin:0">Set a start time and gap, then tap Generate to fill every play time. Tick the divisions playing, order them, and adjust any day or time right here — the last change wins.</p>
+      <div class="eyebrow">Call times</div>
+      <p class="tiny faint" style="margin:0">Set a start time and gap, then tap Generate to fill every call time. Tick the divisions playing, order them, and adjust any day or time right here — the last change wins.</p>
       <div class="ctctls">
         <label class="ctlbl">Start time
           <input type="time" id="ct_start" value="${start}"></label>
         <span class="ctlbl">Gap
           <input type="number" id="ct_gaph" class="gnum" min="0" max="8" value="${Math.floor(gap / 60)}" aria-label="Gap hours"><span class="ctunit">hr</span>
           <input type="number" id="ct_gapm" class="gnum" min="0" max="59" step="5" value="${gap % 60}" aria-label="Gap minutes"><span class="ctunit">min</span></span>
-        <button class="btn primary ctgen" id="ct_gen">Generate play times</button>
+        <button class="btn primary ctgen" id="ct_gen">Generate call times</button>
       </div>
       <div class="ctlist">${rows}</div>
       <div class="ctfoot"><button class="btn ghost sm ctcollapse" id="ct_toggle" aria-expanded="true">Collapse ▴</button></div>
