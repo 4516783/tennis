@@ -233,6 +233,15 @@ main{max-width:860px;margin:0 auto;
 .court.free .court-hd{background:var(--surface-2);color:var(--muted)}
 .court.free .court-hd .cavg{color:var(--faint)}
 .freebody{padding:22px 14px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;flex:1;justify-content:center}
+/* rested court: last result + who's up next, until the next match starts */
+.restbody{padding:18px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}
+.restbody .wonteam{font-weight:800;font-size:17px;line-height:1.25;color:var(--fg)}
+.restbody .wonmeta{font-size:13px;font-weight:600;color:var(--muted)}
+.restbody .wonmeta .num{font-family:var(--fmono);font-weight:800;color:var(--court-ink)}
+.restbody .upnext{margin-top:10px}
+.restbody .upnext-lbl{display:block;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;font-weight:800;color:var(--faint);margin-bottom:2px}
+.restbody .upnext-who{font-weight:700;font-size:14px;color:var(--fg)}
+.restbody .startnext{margin-top:12px;min-height:40px}
 
 /* queue */
 .queue{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}

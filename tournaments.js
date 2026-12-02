@@ -702,20 +702,60 @@ export function createTournaments(ctx) {
     const byCourt = {};
     activeOnes.forEach(x => { if (x.m.court) (byCourt[x.m.court] = byCourt[x.m.court] || []).push(x); });
     const unplaced = activeOnes.filter(x => !x.m.court);
+    // finished matches, newest first — a court keeps showing its last result (+ who's up next)
+    // until the next match is started there, instead of snapping straight back to "open".
+    const done = all.filter(x => x.m.endedAt != null)
+      .sort((a, b) => (b.m.endedAt || 0) - (a.m.endedAt || 0));
+    const lastOnCourt = {};
+    done.forEach(x => { if (x.m.court && !lastOnCourt[x.m.court]) lastOnCourt[x.m.court] = x; });
     let h = `<div class="courts">`;
     for (let n = 1; n <= courts; n++) {
       const here = (byCourt[n] || [])[0] || unplaced.shift();
-      h += courtBoardCard(t, n, here);
+      if (here) h += courtBoardCard(t, n, here);
+      else h += courtRestCard(t, n, lastOnCourt[n], nextForCourt(t, n));
     }
     h += `</div>`;
-    // recent results — only matches actually finished on a court
-    const done = all.filter(x => x.m.endedAt != null)
-      .sort((a, b) => (b.m.endedAt || 0) - (a.m.endedAt || 0));
     h += `<div class="stack" style="gap:6px;margin-top:14px"><div class="eyebrow">Recent results</div>`;
     h += done.length ? done.slice(0, 20).map(x => resultRow(x.d, x.m, t)).join("")
       : `<p class="tiny faint" style="margin:0">No finished matches yet.</p>`;
     h += `</div>`;
     return h;
+  }
+  // the next not-yet-started match the shared-court schedule lands on court n
+  function nextForCourt(t, n) {
+    const days = [...new Set(t.divisions.map(dayOf))].sort();
+    for (const day of days) {
+      for (const b of buildDaySchedule(t, day)) {
+        for (const s of b.slots) {
+          if (s.court === n && s.m.a && s.m.b && s.m.startedAt == null && s.m.endedAt == null)
+            return { d: b.div, m: s.m };
+        }
+      }
+    }
+    return null;
+  }
+  // a court with no live match: show its last result (+ who's up next), or the plain open state
+  function courtRestCard(t, n, lastDone, up) {
+    const upBlock = up ? `<div class="upnext"><span class="upnext-lbl">Up next</span>
+        <span class="upnext-who">${teamName(up.d, up.m.a)} <span class="faint">vs</span> ${teamName(up.d, up.m.b)}</span></div>
+      <button class="btn cta sm startnext" data-startmatch="${up.d.id}:${up.m.id}:${n}">Start next match ▶</button>` : "";
+    if (lastDone) {
+      const { d, m } = lastDone;
+      const aWon = matchOutcome(m, t).aWon;
+      const score = isSets(t) ? `${m.setsA || 0}–${m.setsB || 0}` : `${m.scoreA || 0}–${m.scoreB || 0}`;
+      return `<div class="court rested divcard" style="--gbar:var(--t-${gradeKey(d)})">
+        <div class="court-hd"><span class="cn">Court ${n}</span><span class="cavg">${divLabel(d)}</span></div>
+        <div class="restbody">
+          <div class="wonteam">🏆 ${teamName(d, aWon ? m.a : m.b)}</div>
+          <div class="wonmeta">won the match · <span class="num">${score}</span></div>
+          ${up ? upBlock : `<div class="tiny faint" style="margin-top:4px">No more matches for this court.</div>`}
+        </div></div>`;
+    }
+    return `<div class="court free">
+      <div class="court-hd"><span class="cn">Court ${n}</span><span class="cavg">open</span></div>
+      ${up ? `<div class="restbody">${upBlock}</div>`
+        : `<div class="freebody"><p class="muted" style="margin:0;font-weight:600">No match running</p>
+          <p class="tiny faint" style="margin:0">Warm up or start a match from the Schedule to put it here.</p></div>`}</div>`;
   }
   function courtBoardCard(t, n, x) {
     if (!x) return `<div class="court free">
