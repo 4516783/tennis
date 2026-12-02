@@ -844,6 +844,12 @@ export function createTournaments(ctx) {
         <div class="wonbtns"><button class="btn cta" data-continuematch="${m.id}">Continue match</button>
           <button class="btn ghost" data-removequeue="${d.id}:${m.id}">Remove from queue</button></div></div></div>`;
     }
+    let breakBox = "";
+    if (m.breakStart != null) {
+      const bend = m.breakStart + breakMin(t) * 60000;
+      breakBox = `<div class="timerbox break"><div class="timerlabel">Break left</div>
+        <div class="timerval" data-countdown="${bend}" data-key="br:${m.id}:${m.breakStart}" data-done-text="▶ Back on!">${fmtDur(bend - Date.now())}</div></div>`;
+    }
     return `<div class="court divcard${m.done ? " won" : ""}" data-mcard="${m.id}" style="--gbar:var(--t-${gradeKey(d)})">
       ${modalHtml}
       <div class="court-hd"><span class="cn">Court ${n}</span><span class="cavg">${divLabel(d)}</span>
@@ -852,12 +858,15 @@ export function createTournaments(ctx) {
       <div class="tgvs">${stateTxt || "vs"}</div>
       <div class="tgrow"><div class="tgid"><div class="teamtag">Team B</div><div class="tgname">${teamName(d, m.b)}</div></div><div class="tgpt num">${sideDisp("B")}</div></div>
       <div class="score-cap">Set to ${tGamesOf(t)} games · ${tDeucesOf(t) === 0 ? "no-ad" : tDeucesOf(t) + " deuces then sudden death"}</div>
+      ${breakBox}
       <div class="cfoot">
         <div class="cfrow">
           <span class="tocchip" title="Time on court"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-elapsed="${m.startedAt}">${fmtDur(Date.now() - m.startedAt)}</span></span>
           <a class="btn ghost umpbtn" href="umpire.html?t=${t.id}" target="_blank">Score in Umpire&nbsp;view&nbsp;↗</a></div>
         <div class="cfrow">
-          <button class="btn ghost brk" data-startbreak="${d.id}:${m.id}">Break</button>
+          ${m.breakStart == null
+            ? `<button class="btn ghost brk" data-startbreak="${d.id}:${m.id}">Break</button>`
+            : `<button class="btn ghost brk" data-endbreak="${d.id}:${m.id}">End break</button>`}
           <button class="btn cta fin" data-tryfinish="${d.id}:${m.id}">Match finished ✓</button></div></div>
     </div>`;
   }
@@ -1095,14 +1104,15 @@ export function createTournaments(ctx) {
       <span class="onum num">${ord.pos + 1}</span>
       <button class="iconbtn odn" data-movematch="${d.id}:${m.id}:down" title="Play later" ${ord.pos === ord.count - 1 ? "disabled" : ""}>↓</button>
     </span>` : "";
+    const teamLine = (name, won, scoreCell, tag) => `<div class="mteam${won ? " win" : ""}">
+      <span class="mt">${name}</span>${tag || ""}${scoreCell}</div>`;
+    const dash = `<span class="faint mono mdash">–</span>`;
     return `<div class="mrow ${m.done ? "done" : ""}">
       ${orderCtrl}
-      <span class="mt ${aw ? "win" : ""}">${aName}</span>
-      ${scorable ? inp("A") : `<span class="faint mono">–</span>`}
-      <span class="faint mono">–</span>
-      ${scorable ? inp("B") : `<span class="faint mono">–</span>`}
-      <span class="mt end ${bw ? "win" : ""}">${bName}</span>
-      ${tbLabel(m)}
+      <div class="mteams">
+        ${teamLine(aName, aw, scorable ? inp("A") : dash)}
+        ${teamLine(bName, bw, scorable ? inp("B") : dash, tbLabel(m))}
+      </div>
     </div>${scorable ? schedLine(d, m, t, pred) : ""}`;
   }
   function schedLine(d, m, t, pred) {

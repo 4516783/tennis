@@ -368,12 +368,14 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .sres.hl{border-color:var(--court);background:color-mix(in srgb,var(--court) 8%,var(--surface))}
 
 /* tournament matches */
-.mrow{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:9px;padding:6px 8px;background:var(--surface)}
+.mrow{display:flex;align-items:stretch;gap:10px;border:1px solid var(--border);border-radius:11px;padding:9px 11px;background:var(--surface)}
 .mrow.done{background:var(--surface-2)}
-.mrow .mt{flex:1;min-width:0;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mrow .mt.end{text-align:right}
-.mrow .mt.win{color:var(--court)}
-.msc{width:46px;text-align:center;padding:5px 4px;font-family:var(--fmono);font-size:15px;flex:none}
+.mteams{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;justify-content:center}
+.mteam{display:flex;align-items:center;gap:10px}
+.mteam .mt{flex:1;min-width:0;font-size:14px;font-weight:600;line-height:1.25;word-break:break-word}
+.mteam.win .mt{color:var(--court-ink);font-weight:800}
+.mteam .mdash{width:52px;text-align:center;flex:none}
+.msc{width:52px;text-align:center;padding:7px 4px;font-family:var(--fmono);font-size:17px;font-weight:700;flex:none}
 /* match scheduling line */
 .msched{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:-2px 2px 2px;padding:6px 2px 2px}
 .mctrl{padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:7px;background:var(--surface)}
@@ -463,8 +465,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .pagemodal{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;
   background:color-mix(in srgb,var(--court-deep) 62%,transparent);backdrop-filter:blur(2px)}
 .callnote{padding:7px 10px;background:color-mix(in srgb,var(--court) 8%,var(--surface-2));border-radius:8px;color:var(--ink)}
-.morder{display:inline-flex;align-items:center;gap:3px;flex:none;margin-right:2px}
-.morder .onum{min-width:16px;text-align:center;font-size:12px;color:var(--muted);font-weight:700}
+.morder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none}
+.morder .onum{text-align:center;font-size:12px;color:var(--muted);font-weight:800;font-variant-numeric:tabular-nums}
 .iconbtn:disabled{opacity:.35;cursor:default}
 /* tournament schedule */
 .schedday{border-top:1px solid var(--border);padding-top:10px}
@@ -509,8 +511,8 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
   transition:background .12s,color .12s}
 .cstatus.switch{background:var(--accent);color:var(--on-accent);font-size:14px;letter-spacing:.02em}
 .cstatus.tb{background:color-mix(in srgb,var(--court) 14%,var(--surface-2));color:var(--court)}
-.tbtag{flex:none;font-family:var(--fmono);font-size:10.5px;font-weight:800;color:var(--court);
-  background:color-mix(in srgb,var(--court) 12%,transparent);border-radius:6px;padding:1px 6px}
+.tbtag{flex:none;font-family:var(--fmono);font-size:10.5px;font-weight:800;color:var(--court-ink);
+  background:color-mix(in srgb,var(--court-ink) 14%,transparent);border-radius:6px;padding:1px 6px}
 /* live timers */
 .matchclock{margin-left:8px;flex:none;white-space:nowrap;font-family:var(--fmono);font-weight:800;font-size:13px;
   color:var(--on-court);background:rgba(255,255,255,.12);border-radius:7px;padding:2px 7px}
