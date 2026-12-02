@@ -1668,20 +1668,31 @@ export function createTournaments(ctx) {
     const t = findT(openId); if (!t) return;
     t.ctGap = Math.max(5, Math.min(480, parseInt(val, 10) || 90)); ctx.save(); render();
   }
+  // Apply a new call-times order. The day + call-time slots stay in place top-to-bottom and
+  // the divisions move through them, so moving a row swaps times instead of carrying its old
+  // time along. Only playing rows hold slots; unchecked rows keep their own values.
+  function applyCtOrder(t, ids) {
+    const playing = () => ctDivsOrdered(t).filter(d => !d.ctSkip);
+    // Earliest slot first (blank times last) so the list always reads in time order.
+    const key = s => s.callTime ? `${dayOf(s)}T${s.callTime}` : "~";
+    const slots = playing().map(d => ({ day: d.day, callTime: d.callTime }))
+      .sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
+    ids.forEach((id, i) => { const d = t.divisions.find(x => x.id === id); if (d) d.ctOrder = i; });
+    playing().forEach((d, i) => { if (slots[i]) { d.day = slots[i].day; d.callTime = slots[i].callTime; } });
+    ctx.save(); render();
+  }
   function moveCtOrder(divId, dir) {
     const t = findT(openId); if (!t) return;
-    const ordered = ctDivsOrdered(t);
-    ordered.forEach((d, i) => { d.ctOrder = i; }); // normalise to current order
-    const i = ordered.findIndex(d => d.id === divId);
+    const ids = ctDivsOrdered(t).map(d => d.id);
+    const i = ids.indexOf(divId);
     const j = dir === "up" ? i - 1 : i + 1;
-    if (i < 0 || j < 0 || j >= ordered.length) return;
-    const tmp = ordered[i].ctOrder; ordered[i].ctOrder = ordered[j].ctOrder; ordered[j].ctOrder = tmp;
-    ctx.save(); render();
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    applyCtOrder(t, ids);
   }
   function commitCtOrder(ids) {
     const t = findT(openId); if (!t) return;
-    ids.forEach((id, i) => { const d = t.divisions.find(x => x.id === id); if (d) d.ctOrder = i; });
-    ctx.save(); render();
+    applyCtOrder(t, ids);
   }
   // Pointer-based drag reorder for the Auto call-times list (touch + mouse). Moves the
   // row in the DOM as the finger crosses each neighbour, then persists the new order.
