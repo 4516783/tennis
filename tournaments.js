@@ -445,7 +445,7 @@ export function createTournaments(ctx) {
         <div class="row spread" style="align-items:center;gap:12px">
           <div><div class="eyebrow">Call times</div>
             <span class="tiny faint">${nPlay} division${nPlay !== 1 ? "s" : ""} playing${nSet ? ` · ${nSet} timed` : ""} · from ${fmtHM(start)}</span></div>
-          <button class="btn ghost sm ctcollapse" id="ct_toggle" aria-expanded="false">Expand ▾</button>
+          <button class="btn ghost sm ctcollapse" id="ct_toggle" aria-expanded="false">See playing order ▾</button>
         </div>
       </div>`;
     }
