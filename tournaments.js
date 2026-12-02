@@ -8,6 +8,8 @@ import { tennisCfg, pointLabel, isSuddenDeath } from "./tennis.js";
 const GRADE_RATING = { D2: 2.0, D1: 2.6, C2: 3.0, C1: 3.4, B2: 3.8, B1: 4.2, A2: 4.6, A1: 5.0 };
 
 const CATS = [["womens", "Women's"], ["mens", "Men's"], ["mixed", "Mixed"]];
+// Default running order of categories within a level: Women's → Men's → Mixed.
+const CAT_ORDER = Object.fromEntries(CATS.map(([k], i) => [k, i]));
 const DISCS = [["doubles", "Doubles"], ["singles", "Singles"]];
 const GRADES = TIERS.map(t => t.cls).slice().reverse(); // A1 (highest) … D2 (lowest)
 const FORMATS = [
@@ -193,17 +195,22 @@ export function createTournaments(ctx) {
   function orderedDivsForDay(t, day) {
     const divs = divisionsForDay(t, day).filter(d => d.matches.some(m => m.a && m.b));
     return divs.sort((a, b) => {
+      // Level is the hard boundary: a whole level plays out before the next starts, lowest
+      // level first. GRADES is high→low, so the lower level has the larger index.
+      const g = GRADES.indexOf(b.grade) - GRADES.indexOf(a.grade);
+      if (g) return g;
+      // Within a level, the organiser's chosen category order (rotOrder), else call time,
+      // else the default Women's → Men's → Mixed.
       if (a.rotOrder != null || b.rotOrder != null) return (a.rotOrder == null ? 1e9 : a.rotOrder) - (b.rotOrder == null ? 1e9 : b.rotOrder);
       const ca = a.callTime ? Date.parse(`${day}T${a.callTime}:00`) : Infinity;
       const cb = b.callTime ? Date.parse(`${day}T${b.callTime}:00`) : Infinity;
-      return (ca - cb) || (GRADES.indexOf(a.grade) - GRADES.indexOf(b.grade));
+      return (ca - cb) || ((CAT_ORDER[a.category] ?? 9) - (CAT_ORDER[b.category] ?? 9));
     });
   }
   function buildDaySchedule(t, day) {
     const courts = Math.max(1, t.courts || 1);
     const alternate = t.alternate !== false; // default on
     const divs = orderedDivsForDay(t, day);
-    const queues = divs.map(d => ({ d, ms: [...d.matches].filter(m => m.a && m.b && m.endedAt == null).sort((x, y) => ordKey(x) - ordKey(y)) }));
     const blocks = [];
     // take up to `courts` matches from one division's queue, no team twice in a block
     const fillBlock = q => {
@@ -217,22 +224,32 @@ export function createTournaments(ctx) {
       }
       return block.slots.length ? block : null;
     };
-    const anyLeft = () => queues.some(q => q.ms.length);
+    // Group the day's divisions by level (grade); a whole level finishes before the next
+    // starts (orderedDivsForDay already lays levels out lowest→highest and contiguous).
+    const levels = [];
+    divs.forEach(d => {
+      const g = levels.find(x => x.grade === d.grade) || (levels.push({ grade: d.grade, divs: [] }), levels[levels.length - 1]);
+      g.divs.push(d);
+    });
     let guard = 0;
-    if (alternate) {
-      // one division fills the courts, then yields to the next; cycle round
-      let di = 0;
-      while (anyLeft() && guard++ < 999) {
-        let q = null, scanned = 0;
-        while (scanned < queues.length) { const c = queues[di % queues.length]; di++; scanned++; if (c.ms.length) { q = c; break; } }
-        if (!q) break;
-        const block = fillBlock(q);
-        if (block) blocks.push(block);
+    levels.forEach(level => {
+      const queues = level.divs.map(d => ({ d, ms: [...d.matches].filter(m => m.a && m.b && m.endedAt == null).sort((x, y) => ordKey(x) - ordKey(y)) }));
+      const anyLeft = () => queues.some(q => q.ms.length);
+      if (alternate) {
+        // within the level, one category fills the courts then yields to the next; cycle round
+        let di = 0;
+        while (anyLeft() && guard++ < 999) {
+          let q = null, scanned = 0;
+          while (scanned < queues.length) { const c = queues[di % queues.length]; di++; scanned++; if (c.ms.length) { q = c; break; } }
+          if (!q) break;
+          const block = fillBlock(q);
+          if (block) blocks.push(block);
+        }
+      } else {
+        // each category plays all its matches before the next category in the level starts
+        queues.forEach(q => { while (q.ms.length && guard++ < 999) { const block = fillBlock(q); if (!block) break; blocks.push(block); } });
       }
-    } else {
-      // each division plays all its matches before the next division starts
-      queues.forEach(q => { while (q.ms.length && guard++ < 999) { const block = fillBlock(q); if (!block) break; blocks.push(block); } });
-    }
+    });
     // lay blocks on the clock: a started block anchors to its real start; otherwise
     // it follows the previous block; a fully-finished block advances by real end.
     const avg = slotLenMs(t);
@@ -394,7 +411,7 @@ export function createTournaments(ctx) {
       if (oa != null && ob != null) return oa - ob;
       if (oa != null) return -1;
       if (ob != null) return 1;
-      return (GRADES.indexOf(b.grade) - GRADES.indexOf(a.grade)) || (a.category < b.category ? -1 : 1);
+      return (GRADES.indexOf(b.grade) - GRADES.indexOf(a.grade)) || ((CAT_ORDER[a.category] ?? 9) - (CAT_ORDER[b.category] ?? 9));
     });
   }
   // One combined panel: who's playing + order (checkbox, arrows, drag) with each division's
@@ -619,11 +636,11 @@ export function createTournaments(ctx) {
         <label class="msfield" title="Break countdown length">Break
           <input type="number" class="msf" id="sch_break" min="0" max="30" value="${breakMin(t)}"></label>
       </div>
-      <label class="altcheck tiny" title="Rotate divisions so each rests between its matches">
-        <input type="checkbox" id="sch_alt" ${alternate ? "checked" : ""}> Alternate divisions on the courts</label>
-      <p class="tiny faint" style="margin:0">Games are scored 15/30/40, ${deuceDesc(t)}, in the <a href="umpire.html?t=${t.id}" target="_blank" style="color:var(--accent);font-weight:700">Umpire view</a> — first to ${games} games wins the match. ${alternate
-        ? `Divisions take turns on the ${t.courts} court${t.courts > 1 ? "s" : ""}.`
-        : `Each division plays all its matches, then the next starts.`}</p>
+      <label class="altcheck tiny" title="Within a level, rotate categories (Women's, Men's, Mixed) so each rests between its matches">
+        <input type="checkbox" id="sch_alt" ${alternate ? "checked" : ""}> Alternate categories</label>
+      <p class="tiny faint" style="margin:0">Games are scored 15/30/40, ${deuceDesc(t)}, in the <a href="umpire.html?t=${t.id}" target="_blank" style="color:var(--accent);font-weight:700">Umpire view</a> — first to ${games} games wins the match. A level plays out fully before the next starts (lowest level first). ${alternate
+        ? `Within a level, categories take turns on the ${t.courts} court${t.courts > 1 ? "s" : ""} so teams rest between matches.`
+        : `Within a level, each category plays all its matches, then the next category starts.`}</p>
     </div>`;
   }
   function scheduleSectionHtml(t) {
@@ -635,8 +652,8 @@ export function createTournaments(ctx) {
     let h = `<div class="card pad stack">
       <div class="eyebrow">Schedule · shared courts</div>
       <p class="tiny muted" style="margin:0">${alternate
-        ? `Divisions take turns on the ${t.courts} court${t.courts > 1 ? "s" : ""}. Drag the order below to change who plays first.`
-        : `Each division plays all its matches in turn. Times run from call times and average match length.`}</p>`;
+        ? `One level at a time (lowest first). Within a level, categories take turns on the ${t.courts} court${t.courts > 1 ? "s" : ""} so teams rest. Use the arrows to set the category order inside a level.`
+        : `One level at a time (lowest first). Within a level, each category plays all its matches in turn. Times run from call times and average match length.`}</p>`;
     days.forEach(day => {
       const blocks = buildDaySchedule(t, day);
       const isToday = day === today;
@@ -645,15 +662,18 @@ export function createTournaments(ctx) {
         <div class="schedday-h">${weekdayOf(day)}, ${fmtDate(day)}${isToday ? ` <span class="todaytag">Today</span>` : ""}</div>
         <div class="tiny faint">${blocks.length} round${blocks.length !== 1 ? "s" : ""}</div></div>`;
       if (alternate && dayDivs.length > 1) {
-        h += `<div class="rotq"><div class="tiny muted" style="font-weight:700;margin-bottom:4px">Rotation order</div>`;
+        h += `<div class="rotq"><div class="tiny muted" style="font-weight:700;margin-bottom:4px">Rotation order — category order within each level</div>`;
         dayDivs.forEach((d, i) => {
+          // Arrows only move a category within its own level; levels themselves stay lowest→highest.
+          const prevSame = i > 0 && dayDivs[i - 1].grade === d.grade;
+          const nextSame = i < dayDivs.length - 1 && dayDivs[i + 1].grade === d.grade;
+          if (!prevSame) h += `<div class="tiny faint" style="font-weight:800;letter-spacing:.04em;margin:${i ? 6 : 0}px 0 2px">Level ${d.grade}</div>`;
           h += `<div class="rotq-row">
             <span class="morder">
-              <button class="iconbtn" data-rotmove="${day}:${d.id}:up" title="Earlier" ${i === 0 ? "disabled" : ""}>↑</button>
-              <span class="onum num">${i + 1}</span>
-              <button class="iconbtn" data-rotmove="${day}:${d.id}:down" title="Later" ${i === dayDivs.length - 1 ? "disabled" : ""}>↓</button>
+              <button class="iconbtn" data-rotmove="${day}:${d.id}:up" title="Earlier" ${prevSame ? "" : "disabled"}>↑</button>
+              <button class="iconbtn" data-rotmove="${day}:${d.id}:down" title="Later" ${nextSame ? "" : "disabled"}>↓</button>
             </span>
-            <span class="grow" style="font-weight:600;font-size:13px">${divLabel(d)}</span>
+            <span class="grow" style="font-weight:600;font-size:13px">${catLabel(d.category)} ${discLabel(d.discipline)}</span>
             ${d.callTime ? `<span class="tiny faint">call ${fmtClock(Date.parse(`${day}T${d.callTime}:00`))}</span>` : ""}
           </div>`;
         });
@@ -1767,6 +1787,7 @@ export function createTournaments(ctx) {
     const i = ordered.findIndex(d => d.id === divId);
     const j = dir === "up" ? i - 1 : i + 1;
     if (i < 0 || j < 0 || j >= ordered.length) return;
+    if (ordered[i].grade !== ordered[j].grade) return; // levels are fixed; only reorder categories within a level
     const tmp = ordered[i].rotOrder; ordered[i].rotOrder = ordered[j].rotOrder; ordered[j].rotOrder = tmp;
     ctx.save(); render();
   }
