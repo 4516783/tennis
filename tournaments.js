@@ -969,13 +969,15 @@ export function createTournaments(ctx) {
   }
   function divisionBuilderHtml(t) {
     const d = [...draft.values()], n = pf.size * pg.size;
+    // Chips for divisions that already exist on the tournament, ordered level → category.
+    const addedChips = () => ctDivsOrdered(t).map(x => `<span class="dchip"><span class="gdot" style="background:var(--t-${gradeKey(x)})"></span>${divLabelBase(x)}${batchNo(x) > 1 ? ` · B${batchNo(x)}` : ""}</span>`).join("");
     if (adIsCollapsed(t.id)) {
-      return `<div class="card pad">
-        <div class="row spread" style="align-items:center;gap:12px">
-          <div><div class="eyebrow">Add divisions</div>
-            ${d.length ? `<span class="tiny faint">${d.length} staged to create</span>` : ""}</div>
-          <button class="btn ghost sm ctcollapse" id="pbtoggle" aria-expanded="false">Expand ▾</button>
-        </div>
+      return `<div class="card pad stack">
+        <div class="eyebrow">Add divisions</div>
+        ${t.divisions.length
+          ? `<div class="preview">${addedChips()}</div>`
+          : `<p class="tiny faint" style="margin:0">No divisions added yet.</p>`}
+        <div class="ctfoot"><button class="btn ghost sm ctcollapse" id="pbtoggle" aria-expanded="false">+ Add more to list</button></div>
       </div>`;
     }
     return `<div class="card pad stack">
@@ -990,6 +992,8 @@ export function createTournaments(ctx) {
         <div class="preview">${d.map(x => `<span class="dchip">${catLabel(x.category)} ${discLabel(x.discipline)} · ${x.grade}<button class="x" data-pdel="${x.key}" aria-label="Remove">×</button></span>`).join("")}</div>
         <button class="btn cta sm" id="pcreate" style="margin-top:10px">Create ${d.length} division${d.length > 1 ? "s" : ""}</button></div>`
         : `<p class="tiny faint" style="margin:0">Pick formats and grades, add them to the list, then create them all. Adding one that already exists offers a second batch for another day.</p>`}
+      ${t.divisions.length ? `<div><div class="plbl">Added · ${t.divisions.length}</div>
+        <div class="preview">${addedChips()}</div></div>` : ""}
       <div class="ctfoot"><button class="btn ghost sm ctcollapse" id="pbtoggle" aria-expanded="true">Collapse ▴</button></div>
     </div>`;
   }
