@@ -477,6 +477,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 .morder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;flex:none}
 .morder .onum{text-align:center;font-size:12px;color:var(--muted);font-weight:800;font-variant-numeric:tabular-nums}
 .iconbtn:disabled{opacity:.35;cursor:default}
+/* Call-times rail: compact side-by-side reorder arrows as one segmented pill, so the
+   row stays short (the shared .morder keeps its stacked layout in the schedule lists). */
+.ctrail .morder{flex-direction:row;gap:0;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.ctrail .morder .iconbtn{border:none;border-radius:0;width:26px;height:24px}
+.ctrail .morder .iconbtn:first-child{border-right:1px solid var(--border)}
 /* tournament schedule */
 .schedday{border-top:1px solid var(--border);padding-top:10px}
 .schedday-h{font-weight:800;font-size:14px}

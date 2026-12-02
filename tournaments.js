@@ -10,6 +10,10 @@ const GRADE_RATING = { D2: 2.0, D1: 2.6, C2: 3.0, C1: 3.4, B2: 3.8, B1: 4.2, A2:
 const CATS = [["womens", "Women's"], ["mens", "Men's"], ["mixed", "Mixed"]];
 // Default running order of categories within a level: Women's → Men's → Mixed.
 const CAT_ORDER = Object.fromEntries(CATS.map(([k], i) => [k, i]));
+// Short codes for compact chips: WD/WS, MD/MS, MXD/MXS.
+const CAT_ABBR = { womens: "W", mens: "M", mixed: "MX" };
+const DISC_ABBR = { doubles: "D", singles: "S" };
+const divAbbr = d => `${CAT_ABBR[d.category] || ""}${DISC_ABBR[d.discipline] || ""}` || "?";
 const DISCS = [["doubles", "Doubles"], ["singles", "Singles"]];
 const GRADES = TIERS.map(t => t.cls).slice().reverse(); // A1 (highest) … D2 (lowest)
 const FORMATS = [
@@ -970,7 +974,7 @@ export function createTournaments(ctx) {
   function divisionBuilderHtml(t) {
     const d = [...draft.values()], n = pf.size * pg.size;
     // Chips for divisions that already exist on the tournament, ordered level → category.
-    const addedChips = () => ctDivsOrdered(t).map(x => `<span class="dchip"><span class="gdot" style="background:var(--t-${gradeKey(x)})"></span>${divLabelBase(x)}${batchNo(x) > 1 ? ` · B${batchNo(x)}` : ""}</span>`).join("");
+    const addedChips = () => ctDivsOrdered(t).map(x => `<span class="dchip" title="${divLabelBase(x)}"><span class="gdot" style="background:var(--t-${gradeKey(x)})"></span>${divAbbr(x)} · ${x.grade}${batchNo(x) > 1 ? ` · B${batchNo(x)}` : ""}</span>`).join("");
     if (adIsCollapsed(t.id)) {
       return `<div class="card pad stack">
         <div class="eyebrow">Add divisions</div>
